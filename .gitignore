@@ -1,0 +1,15 @@
+/build/
+/.gradle/
+/local.properties
+/src/main/obj/
+/src/main/libs/
+*.bak
+*.keystore
+*.jks
+*private*.pem
+*private*.key
+/private/
+/release-artifacts/
+/server/license/config.php
+/server/license/data/
+/server/license/private/
