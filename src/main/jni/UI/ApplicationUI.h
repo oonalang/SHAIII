@@ -1,6 +1,7 @@
 #pragma once
 #include "StudioComponents.h"
 #include "../Trigger/TriggerRuntime.h"
+#include "../Trigger/TriggerDotStyle.h"
 #include "../Migration/FeatureRuntime.h"
 #include "../BlueprintTierFilter.h"
 #include <string>
@@ -30,6 +31,7 @@ namespace StudioUI {
 static int Page=6;
 static std::string AuthError;
 static bool ContentVisible = true;
+static float MenuZoom = 1.f;
 static const char* Pages[]{"Visuals", "Movement", "Aim", "Memory", "Settings", "Skins", "Home", "About", "Build"};
 static void HomeTab();
 static void AboutTab();
@@ -47,6 +49,14 @@ static void Visuals() {
             Toggle("Distance", &Config.ESPMenu.Distance);
             Toggle("Off-screen alerts", &Config.ESPMenu.Alert);
             Toggle("Vehicles", &Config.ESPMenu.Vehicles);
+            Toggle("Player count", &Config.ESPMenu.Count);
+            Toggle("Aim line", &Config.ESPMenu.Aimline);
+            static const char* boxes[]{"Outline","Filled","Corner"};
+            static const char* positions[]{"Top","Center","Bottom"};
+            static const char* health[]{"Top","Side"};
+            if(Config.ESPMenu.Box) Choice("Box type",Config.ESPMenu.BoxStyle,boxes,3);
+            if(Config.ESPMenu.isPlayerLine) Choice("Line position",Config.ESPMenu.Target,positions,3);
+            if(Config.ESPMenu.Health) Choice("Health position",Config.ESPMenu.HealthPlacement,health,2);
             static const char* types[]{"Old type", "Classic", "Modern"};
             Choice("ESP presentation", Config.WIDGETS_EXPERT.EUI, types, 3);
         });
@@ -114,7 +124,29 @@ static void AimControls() {
             int mode = settings.mode == PhantomTrigger::Mode::ADSOnly ? 1 : 0;
             Choice("Triggerbot Mode", mode, modes, 2);
             settings.mode = mode ? PhantomTrigger::Mode::ADSOnly : PhantomTrigger::Mode::Both;
-            Toggle("Dot Crosshair", &settings.showDot);
+            if(settings.enabled) {
+                static const char* delays[]{"Randomized Delay","Custom Delay"};
+                int delay=settings.delayMode==PhantomTrigger::DelayMode::Randomized?0:1;
+                Choice("Delay",delay,delays,2);
+                settings.delayMode=delay==0?PhantomTrigger::DelayMode::Randomized:PhantomTrigger::DelayMode::Custom;
+                if(delay==1) {
+                    ImGui::SetNextItemWidth(-1); ImGui::SliderInt("Max delay (ms)",&settings.delayMaxMs,0,PhantomTrigger::MaxDelayMs);
+                    bool fixed=settings.delayMinMs==PhantomTrigger::UnsetDelayMin;
+                    if(Toggle("Fixed delay (max only)",&fixed)) settings.delayMinMs=fixed?PhantomTrigger::UnsetDelayMin:0;
+                    if(!fixed) { ImGui::SetNextItemWidth(-1); ImGui::SliderInt("Min delay (ms)",&settings.delayMinMs,0,settings.delayMaxMs); }
+                } else ImGui::TextDisabled("10–30 ms");
+            }
+            Toggle("Crosshair", &settings.showDot);
+            if(settings.showDot) {
+                auto& cross=TriggerDotStyle::appearance;
+                static const char* shapes[]{"Dot","Plus","X","Ring","Open cross"};
+                Choice("Crosshair style",cross.shape,shapes,5);
+                Slider("Crosshair size",&cross.radius,1,12,"%.1f");
+                Slider("Crosshair outline",&cross.outline,0,5,"%.1f");
+                Slider("Crosshair opacity",&cross.opacity,.1f,1,"%.2f");
+                ImGui::ColorEdit3("Crosshair color",cross.color,ImGuiColorEditFlags_NoInputs);
+                TriggerDotStyle::Normalize(cross);
+            }
             PhantomTrigger::SetSettings(settings);
         });
         ControlCard("Additional controls", [] {
@@ -128,9 +160,12 @@ static void AimControls() {
             if (Toggle("Aimlock", &Config.Aim.AimAssist)) Config.Aim.showAimAssistSlider = Config.Aim.AimAssist;
             Slider("Smoothness", &Config.Aim.AimAssistSize, 0, 100, "%.0f");
             Slider("Field of view", &Config.Aim.size, 0, 500, "%.0f");
-            static const char* targets[]{"Head", "Chest"};
+            static const char* targets[]{"Head", "Chest", "Body"};
+            static const char* methods[]{"Distance","Crosshair"};
             static const char* triggers[]{"Always", "Fire", "Scope"};
-            Choice("Target", Config.Aim.Target, targets, 2);
+            Choice("Target", Config.Aim.Target, targets, 3);
+            Choice("Target by",Config.Aim.By,methods,2);
+            Toggle("Show FOV", &Config.ESPMenu.Crosshair);
             Choice("Activation", Config.Aim.Trigger, triggers, 3);
         });
     });
@@ -188,6 +223,7 @@ static void SystemControls() {
     }, [] {
         ControlCard("Workspace", [] {
             Toggle("Show floating control", &showFloatingIcon);
+            Slider("Menu size",&MenuZoom,.85f,1.25f,"%.2fx");
             Color("Interface accent", menu);
             if (Button("About")) Page = 7;
             ImGui::SameLine();
