@@ -82,7 +82,7 @@ inline std::atomic<bool> gRuntimeInstalled{false};
 inline std::atomic<bool> gWorkerStarted{false};
 inline std::atomic<bool> gDatabaseReady{false};
 inline std::atomic<bool> gScanRequested{false};
-inline size_t gLastUiBuildFingerprint = 0;
+inline std::atomic<std::uint64_t> gDatabaseGeneration{0};
 inline bool gHasSelectedSkin = false;
 inline itemInfo gSelectedSkin{};
 inline std::string gSelectedName;
@@ -451,6 +451,7 @@ static bool BuildDatabase() {
         std::lock_guard<std::mutex> lock(gDatabaseMutex);
         itemData.swap(built);
         nameCountMap.clear();
+        gDatabaseGeneration.fetch_add(1,std::memory_order_release);
     }
     gDatabaseReady.store(ready, std::memory_order_release);
     return gDatabaseReady.load(std::memory_order_acquire);
@@ -710,18 +711,31 @@ inline void DrawPanel(float scale) {
     }
     gScanRequested.store(true, std::memory_order_release);
 
-    // The capture phase has been running since startup, so in the normal lobby
-    // path the snapshot is already complete. Build once immediately instead of
-    // showing a fake multi-second loading state. If data is still arriving, the
-    // worker rebuilds on the next stabilized fingerprint.
-    const size_t uiFingerprint = Fingerprint();
-    if (!gDatabaseReady.load(std::memory_order_acquire) &&
-        uiFingerprint != 0 && uiFingerprint != gLastUiBuildFingerprint) {
-        gLastUiBuildFingerprint = uiFingerprint;
-        BuildDatabase();
+    static std::vector<itemInfo> db;
+    static std::uint64_t generation=0;
+    static int rarityCounts[5]{};
+    static std::vector<std::string> displayNames,lowerNames;
+    static std::vector<int> rarities;
+    bool changed=false;
+    if(generation!=gDatabaseGeneration.load(std::memory_order_acquire)) {
+        std::lock_guard<std::mutex> lock(gDatabaseMutex);
+        db=itemData;
+        generation=gDatabaseGeneration.load(std::memory_order_relaxed);
+        changed=true;
     }
-
-    const std::vector<itemInfo> db = DatabaseSnapshot();
+    if(changed) {
+        std::fill(rarityCounts,rarityCounts+5,0);
+        rarityCounts[0]=(int)db.size();
+        displayNames.clear();lowerNames.clear();rarities.clear();
+        displayNames.reserve(db.size());lowerNames.reserve(db.size());rarities.reserve(db.size());
+        for(const auto& item:db) {
+            const int rarity=RarityFromName(item.itemName);
+            rarities.push_back(rarity);
+            if(rarity>=1&&rarity<=4) ++rarityCounts[rarity];
+            displayNames.push_back(DisplayName(item.itemName));
+            lowerNames.push_back(ToLower(displayNames.back()));
+        }
+    }
     const float buttonH = std::max(36.0f, 42.0f * scale);
     ImGui::SetNextItemWidth(-145.0f * scale);
     if (ImGui::InputText("##SKINHAX_SEARCH", searchQuery, sizeof(searchQuery))) {}
@@ -729,12 +743,8 @@ inline void DrawPanel(float scale) {
     ImGui::SameLine();
     if (ImGui::Button("KEYBOARD", ImVec2(130.0f * scale, buttonH))) gSearchKeyboard = !gSearchKeyboard;
 
-    int rarityCounts[5] = {(int)db.size(), 0, 0, 0, 0};
-    for (const auto& skin : db) {
-        const int rarity = RarityFromName(skin.itemName);
-        if (rarity >= 1 && rarity <= 4) ++rarityCounts[rarity];
-    }
-    std::array<std::string, 5> tabs = {
+    static std::array<std::string,5> tabs;
+    if(changed||tabs[0].empty()) tabs = {
         "ALL (" + std::to_string(rarityCounts[0]) + ")",
         "MYTHIC (" + std::to_string(rarityCounts[1]) + ")",
         "LEGENDARY (" + std::to_string(rarityCounts[2]) + ")",
@@ -750,15 +760,18 @@ inline void DrawPanel(float scale) {
             gRarityFilter = i;
     }
 
-    std::string query = ToLower(std::string(searchQuery));
-    std::vector<const itemInfo*> filtered;
-    filtered.reserve(db.size());
-    for (const auto& skin : db) {
-        const int rarity = RarityFromName(skin.itemName);
-        if (gRarityFilter != 0 && rarity != gRarityFilter) continue;
-        const std::string clean = DisplayName(skin.itemName);
-        if (!query.empty() && ToLower(clean).find(query) == std::string::npos) continue;
-        filtered.push_back(&skin);
+    static std::vector<std::size_t> filtered;
+    static std::string lastQuery;
+    static int lastRarity=-1;
+    if(changed||lastQuery!=searchQuery||lastRarity!=gRarityFilter) {
+        lastQuery=searchQuery;lastRarity=gRarityFilter;
+        const auto query=ToLower(lastQuery);
+        filtered.clear();filtered.reserve(db.size());
+        for(std::size_t i=0;i<db.size();++i) {
+            if(lastRarity!=0&&rarities[i]!=lastRarity) continue;
+            if(!query.empty()&&lowerNames[i].find(query)==std::string::npos) continue;
+            filtered.push_back(i);
+        }
     }
 
     if (db.empty())
@@ -777,10 +790,10 @@ inline void DrawPanel(float scale) {
         clipper.Begin(static_cast<int>(filtered.size()), rowHeight);
         while (clipper.Step()) {
             for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-                const itemInfo* skin = filtered[static_cast<size_t>(row)];
-                if (!skin) continue;
-                const int rarity = RarityFromName(skin->itemName);
-                const std::string clean = DisplayName(skin->itemName);
+                const auto index=filtered[static_cast<std::size_t>(row)];
+                const itemInfo* skin=&db[index];
+                const int rarity=rarities[index];
+                const auto& clean=displayNames[index];
                 const bool selected = gSelectedName == skin->itemName;
                 const ImVec4 rarityColor = RarityColor(rarity);
                 ImGui::PushID(skin->WeaponConf[2]);
