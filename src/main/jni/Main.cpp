@@ -1567,7 +1567,7 @@ if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosit
 ImGui_ImplOpenGL3_NewFrame();
 ImGui_ImplAndroid_NewFrame(static_cast<int>(screenWidth), static_cast<int>(screenHeight));
 ImGui::NewFrame();
-clay::Capture(static_cast<int>(screenWidth),static_cast<int>(screenHeight),StudioUI::ContentVisible);
+clay::Capture(static_cast<int>(screenWidth),static_cast<int>(screenHeight),StudioUI::ContentVisible && !StudioUI::LowOverheadUI);
 ui_assets::Poll(VM,StudioUI::ContentVisible);
 
 StretchScreen::Apply(screenWidth, screenHeight);
