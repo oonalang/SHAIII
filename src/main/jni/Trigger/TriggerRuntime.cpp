@@ -14,6 +14,10 @@ namespace {
 constexpr std::uint32_t EnabledBit = 1u;
 constexpr std::uint32_t AdsOnlyBit = 2u;
 constexpr std::uint32_t DotBit = 4u;
+constexpr std::uint32_t RandomDelayBit = 8u;
+constexpr unsigned MinDelayShift = 4u, MaxDelayShift = 14u;
+constexpr std::uint32_t DelayMask = 0x3ffu;
+static_assert(MaxDelayMs + 1 <= DelayMask, "Delay fields must fit the settings word");
 std::atomic<std::uint32_t> requestedSettings{0u};
 
 bool Finite(const Point3& point) noexcept {
@@ -80,14 +84,23 @@ Settings GetSettings() noexcept {
     result.enabled = (bits & EnabledBit) != 0u;
     result.mode = (bits & AdsOnlyBit) != 0u ? Mode::ADSOnly : Mode::Both;
     result.showDot = (bits & DotBit) != 0u;
+    result.delayMode = (bits & RandomDelayBit) ? DelayMode::Randomized : DelayMode::Custom;
+    result.delayMinMs = static_cast<int>((bits >> MinDelayShift) & DelayMask) - 1;
+    result.delayMaxMs = static_cast<int>((bits >> MaxDelayShift) & DelayMask);
+    NormalizeDelay(result);
     return result;
 }
 
 void SetSettings(const Settings& settings) noexcept {
     const bool validMode = settings.mode == Mode::Both || settings.mode == Mode::ADSOnly;
+    auto delay = settings;
+    NormalizeDelay(delay);
     const auto bits = (settings.enabled && validMode ? EnabledBit : 0u) |
                       (settings.mode == Mode::ADSOnly ? AdsOnlyBit : 0u) |
-                      (settings.showDot ? DotBit : 0u);
+                      (settings.showDot ? DotBit : 0u) |
+                      (delay.delayMode == DelayMode::Randomized ? RandomDelayBit : 0u) |
+                      (static_cast<std::uint32_t>(delay.delayMinMs + 1) << MinDelayShift) |
+                      (static_cast<std::uint32_t>(delay.delayMaxMs) << MaxDelayShift);
     requestedSettings.store(bits, std::memory_order_release);
 }
 
