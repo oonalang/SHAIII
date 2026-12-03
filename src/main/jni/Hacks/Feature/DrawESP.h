@@ -17,7 +17,8 @@ char extra[230];
 int atas, bawah, kiri, kanan;
 
 int32_t ToColor(float* col) {
-    return ImGui::ColorConvertFloat4ToU32(*(ImVec4*)(col));
+    if(!col) return IM_COL32_WHITE;
+    return ImGui::ColorConvertFloat4ToU32(ImVec4(col[0],col[1],col[2],col[3]));
 }
 
 // ✅ Global color defines (macros, no syntax issues ever)
@@ -513,8 +514,11 @@ ApplySpeedhack();
             if(!items || count<=0 || count>512) return;
             for (int i = 0; i < count; ++i) {
                 auto Pawn = items[i];
-                if (!Pawn) continue; // Skip invalid pawn entries.
-
+                if (!Tools::IsPtrValid(reinterpret_cast<void*>(Pawn))) continue;
+                const bool isAlive=*(bool*)(Pawn+Pawn_m_IsAlive);
+                if(!isAlive) continue;
+                const bool isBot=*(bool*)(Pawn+Class_Pawn__m_IsBot);
+                isBot ? ++totalBots : ++totalEnemies;
                 auto m_PlayerInfo = *(uintptr_t *)(Pawn + Class_Pawn__m_PlayerInfo);
                 if (!m_PlayerInfo) continue; // Skip if player info is missing.
 
@@ -525,12 +529,6 @@ ApplySpeedhack();
 
                 if (!m_HeadBone || !m_Mesh) continue; // Skip invalid components.
 
-                bool isBot = *(bool *)((uintptr_t)Pawn + Class_Pawn__m_IsBot);
-                if (isBot) {
-                    totalBots++;
-                } else {
-                    totalEnemies++;
-                }
 
                 const auto headPos=m_HeadBone->get_position();
                 const float Distance=Vector3::Distance(MyPos,headPos);
@@ -541,7 +539,6 @@ ApplySpeedhack();
                 if (Distance > 500 || HeadSc.z <= 0 || RootSc.z <= 0) continue; // Skip out-of-range or invalid entities.
 
 
-                bool isAlive = * (bool *)((uintptr_t)Pawn + Pawn_m_IsAlive);
                 if (isAlive) {
                     if (HeadSc.z > 0 && RootSc.z > 0) {
 
@@ -653,56 +650,23 @@ if (Config.ESPMenu.Box) {
 
 
 
-                        if (Config.ESPMenu.Name) {
-                            auto m_NickName = *(String**)(m_PlayerInfo + Class_PlayerInfo__m_NickName);
-
-                            int NameColor;
-                            char ws[0xFF] = {0};
-
-                            if (m_NickName && m_NickName->CString()) {
-                                snprintf(ws, sizeof(ws), OBFUSCATE(" %s "), m_NickName->CString());
-                            } else {
-                                snprintf(ws, sizeof(ws), OBFUSCATE(" UNKNOWN "));
+                        if (Config.ESPMenu.Name || Config.ESPMenu.Distance) {
+                            const float boxWidth=std::max(1.f,density/3.6f);
+                            const float y=sHeight-HeadSc.y-boxWidth*.19f*1.83f;
+                            if(Config.ESPMenu.Name) {
+                                char name[256]="BOT";
+                                if(!isBot) {
+                                    auto* nick=*(String**)(m_PlayerInfo+Class_PlayerInfo__m_NickName);
+                                    const char* text=nick?nick->CString():nullptr;
+                                    snprintf(name,sizeof(name)," %s ",text?text:"UNKNOWN");
+                                }
+                                draw->AddText(nullptr,density/30.f,ImVec2(HeadSc.x-boxWidth/3.f,y),
+                                    ToColor(isBot?Config.sColorsESPBOT.NameBOT:Config.sColorsESPPLAYER.NamePLAYER),name);
                             }
-
-                            float boxWidth = density / 1.8f;
-                            boxWidth -= std::min(((boxWidth / 2) / 00.0f) * Distance, boxWidth / 2);
-                            float boxHeight = boxWidth * 0.19f;
-                            std::string name;
-
-                            if (isBot) {
-                                NameColor = IM_COL32(0, 255, 0, 255);
-                                name += "   BOT";
-                                draw->AddText(NULL, ((float)density / 30.0f), {
-                                    HeadSc.x - (boxWidth / 3),
-                                    sHeight - HeadSc.y - (boxHeight * 1.83f)
-                                },
-                                ToColor(Config.sColorsESPBOT.NameBOT), name.c_str());
-                            } else {
-                                NameColor = IM_COL32(255, 255, 100, 255);
-                                name += std::string(" ") + ws;
-
-                                draw->AddText(NULL, ((float)density / 30.0f), {
-                                    HeadSc.x - (boxWidth / 3),
-                                    sHeight - HeadSc.y - (boxHeight * 1.83f)
-                                },
-                                ToColor(Config.sColorsESPPLAYER.NamePLAYER), name.c_str());
-                            }
-                        }
-
-
-                        if (Config.ESPMenu.Distance) {
-                            float boxWidth = density / 1.8f;
-                            boxWidth -= std::min(((boxWidth / 2) / 00.0f) * Distance, boxWidth / 2);
-                            float boxHeight = boxWidth * 0.19f;
-
-                            std::string strDistance = to_string((int)Distance) + "M";
-
-
-                            if (isBot) {
-                                draw->AddText(NULL, ((float)density / 30.0f), {HeadSc.x + (boxWidth / 3), sHeight - HeadSc.y - (boxHeight * 1.83f)}, ToColor(Config.sColorsESPBOT.DistanceBOT), strDistance.c_str());
-                            } else {
-                                draw->AddText(NULL, ((float)density / 30.0f), {HeadSc.x + (boxWidth / 3), sHeight - HeadSc.y - (boxHeight * 1.83f)}, ToColor(Config.sColorsESPPLAYER.DistancePLAYER), strDistance.c_str());
+                            if(Config.ESPMenu.Distance) {
+                                char text[24];snprintf(text,sizeof(text),"%dM",(int)Distance);
+                                draw->AddText(nullptr,density/30.f,ImVec2(HeadSc.x+boxWidth/3.f,y),
+                                    ToColor(isBot?Config.sColorsESPBOT.DistanceBOT:Config.sColorsESPPLAYER.DistancePLAYER),text);
                             }
                         }
                     }
@@ -713,24 +677,9 @@ if (Config.ESPMenu.Box) {
 
 
 
-if (Config.ESPMenu.Count && Config.ESPMenu.Esp) {
-    int totalBots = 0;
-    int totalEnemies = 0;
-    
-    // Only count if we have valid enemy data
-    if (EnemyPawns != nullptr && EnemyPawns->getSize() > 0) {
-        for (int i = 0; i < EnemyPawns->getSize(); i++) {
-            auto Pawn = EnemyPawns->getItems()[i];
-            if (!Pawn) continue;
-            
-            bool isAlive = *(bool*)((uintptr_t)Pawn + Pawn_m_IsAlive);
-            if (!isAlive) continue;
-            
-            bool isBot = *(bool*)((uintptr_t)Pawn + Class_Pawn__m_IsBot);
-            isBot ? totalBots++ : totalEnemies++;
-        }
-    }
-
+                }
+            }
+            if (Config.ESPMenu.Count) {
     // Only draw if we have enemies or ESP is active
     if ((totalBots > 0 || totalEnemies > 0) && Config.ESPMenu.Esp) {
         ImDrawList* drawList = ImGui::GetForegroundDrawList();
@@ -763,32 +712,22 @@ if (Config.ESPMenu.Count && Config.ESPMenu.Esp) {
         ImVec2 botIconPos = { botRectMin.x + iconOffset, botRectMin.y + verticalOffset };
         ImVec2 botTextPos = { botRectMax.x - textOffset, botRectMin.y + verticalOffset };
         drawList->AddText(nullptr, 22.0f, botIconPos, IM_COL32_WHITE, ICON_FA_DESKTOP);
-        drawList->AddText(botTextPos, IM_COL32_WHITE, std::to_string(totalBots).c_str());
+        char botCount[16];snprintf(botCount,sizeof(botCount),"%d",totalBots);
+        drawList->AddText(botTextPos, IM_COL32_WHITE,botCount);
 
         // Player display
         ImVec2 playerIconPos = { playerRectMin.x + iconOffset, playerRectMin.y + verticalOffset };
         ImVec2 playerTextPos = { playerRectMax.x - textOffset, playerRectMin.y + verticalOffset };
         drawList->AddText(nullptr, 22.0f, playerIconPos, IM_COL32_WHITE, ICON_FA_USER);
-        drawList->AddText(playerTextPos, IM_COL32_WHITE, std::to_string(totalEnemies).c_str());
+        char playerCount[16];snprintf(playerCount,sizeof(playerCount),"%d",totalEnemies);
+        drawList->AddText(playerTextPos, IM_COL32_WHITE,playerCount);
     }
 }
-                                 
 
-
-
-
-                    if (Config.ESPMenu.Aimline) {
-                        DrawAimLine(draw, sWidth, sHeight);
-                    }
-
-                }
-            }
+            if (Config.ESPMenu.Aimline) DrawAimLine(draw,sWidth,sHeight);
         }
     }
 }
-
-
-
 
 
 void *AimBot_Func() {
