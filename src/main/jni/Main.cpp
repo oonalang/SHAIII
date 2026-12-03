@@ -1574,7 +1574,7 @@ StretchScreen::Apply(screenWidth, screenHeight);
 
 ImDrawList* draw = ImGui::GetBackgroundDrawList();
 DrawESP(draw, screenWidth, screenHeight, get_density());
-if(license::Allows(license::Capability::Features))
+if(!Config.ESPMenu.ClearDisplay && license::Allows(license::Capability::Features))
     PhantomTrigger::DrawTriggerDot(draw,screenWidth,screenHeight);
 AimBot_Func();
 StudioUI::Draw();
