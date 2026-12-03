@@ -1,6 +1,9 @@
 #pragma once
 #include "Includes/obfuscate.h"
 #include "json.hpp"
+#include "../Security/LicenseRuntime.h"
+#include "../Security/PanelTransport.h"
+#include <limits>
 #include "ImGui/imgui.h"
 #include <curl/curl.h>
 #include <openssl/rsa.h>
@@ -17,8 +20,6 @@
 extern JavaVM* VM;
 
 using json = nlohmann::json;
-std::string g_Token, g_Auth;
-bool bValid = false;
 std::string EXP = " ";
 std::string mod_status = " ";
 std::string DeviceID;
@@ -177,163 +178,122 @@ int PollUnicodeChars() {
 
 
 std::string getClipboard() {
-
-
-    std::string result;
-    JNIEnv *env;
-
-    VM->AttachCurrentThread(&env, NULL);
-
-    auto looperClass = env->FindClass(OBFUSCATE("android/os/Looper"));
-    auto prepareMethod = env->GetStaticMethodID(looperClass, OBFUSCATE("prepare"),
-                         OBFUSCATE("()V"));
-    env->CallStaticVoidMethod(looperClass, prepareMethod);
-
-    jclass activityThreadClass = env->FindClass(OBFUSCATE("android/app/ActivityThread"));
-    jfieldID sCurrentActivityThreadField = env->GetStaticFieldID(activityThreadClass, OBFUSCATE(
-            "sCurrentActivityThread"), OBFUSCATE("Landroid/app/ActivityThread;"));
-    jobject sCurrentActivityThread = env->GetStaticObjectField(activityThreadClass,
-                                     sCurrentActivityThreadField);
-
-    jfieldID mInitialApplicationField = env->GetFieldID(activityThreadClass,
-                                        OBFUSCATE("mInitialApplication"),
-                                        OBFUSCATE("Landroid/app/Application;"));
-    jobject mInitialApplication = env->GetObjectField(sCurrentActivityThread,
-                                  mInitialApplicationField);
-
-    auto contextClass = env->FindClass(OBFUSCATE("android/content/Context"));
-    auto getSystemServiceMethod = env->GetMethodID(contextClass, OBFUSCATE("getSystemService"),
-                                  OBFUSCATE(
-                                      "(Ljava/lang/String;)Ljava/lang/Object;"));
-
-    auto str = env->NewStringUTF(OBFUSCATE("clipboard"));
-    auto clipboardManager = env->CallObjectMethod(mInitialApplication, getSystemServiceMethod, str);
-    env->DeleteLocalRef(str);
-
-    jclass ClipboardManagerClass = env->FindClass(OBFUSCATE("android/content/ClipboardManager"));
-    auto getText = env->GetMethodID(ClipboardManagerClass, OBFUSCATE("getText"),
-                                    OBFUSCATE("()Ljava/lang/CharSequence;"));
-
-    jclass CharSequenceClass = env->FindClass(OBFUSCATE("java/lang/CharSequence"));
-    auto toStringMethod = env->GetMethodID(CharSequenceClass, OBFUSCATE("toString"),
-                                           OBFUSCATE("()Ljava/lang/String;"));
-
-    auto text = env->CallObjectMethod(clipboardManager, getText);
-    if (text) {
-        str = (jstring) env->CallObjectMethod(text, toStringMethod);
-        result = env->GetStringUTFChars(str, 0);
-        env->DeleteLocalRef(str);
-        env->DeleteLocalRef(text);
+    if(!VM) return {};
+    JNIEnv* env=nullptr;
+    const auto state=VM->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6);
+    const bool attached=state==JNI_EDETACHED;
+    if(attached && VM->AttachCurrentThread(&env,nullptr)!=JNI_OK) return {};
+    if(!env || (!attached && state!=JNI_OK)) return {};
+    if(env->PushLocalFrame(24)<0) {
+        if(env->ExceptionCheck()) env->ExceptionClear();
+        if(attached) VM->DetachCurrentThread();return {};
     }
-
-    env->DeleteLocalRef(CharSequenceClass);
-    env->DeleteLocalRef(ClipboardManagerClass);
-    env->DeleteLocalRef(clipboardManager);
-    env->DeleteLocalRef(contextClass);
-    env->DeleteLocalRef(mInitialApplication);
-    env->DeleteLocalRef(activityThreadClass);
-    VM->DetachCurrentThread();
-    return result.c_str();
+    auto value=[&]() -> std::string {
+        auto type=env->FindClass("android/app/ActivityThread");if(!type) return {};
+        auto current=env->GetStaticMethodID(type,"currentApplication","()Landroid/app/Application;");if(!current) return {};
+        auto application=env->CallStaticObjectMethod(type,current);if(!application || env->ExceptionCheck()) return {};
+        auto context=env->GetObjectClass(application);
+        auto service=env->GetMethodID(context,"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;");if(!service) return {};
+        auto name=env->NewStringUTF("clipboard");
+        auto clipboard=env->CallObjectMethod(application,service,name);if(!clipboard || env->ExceptionCheck()) return {};
+        auto manager=env->GetObjectClass(clipboard);
+        auto get=env->GetMethodID(manager,"getText","()Ljava/lang/CharSequence;");if(!get) return {};
+        auto text=env->CallObjectMethod(clipboard,get);if(!text || env->ExceptionCheck()) return {};
+        auto sequence=env->GetObjectClass(text);auto toString=env->GetMethodID(sequence,"toString","()Ljava/lang/String;");if(!toString) return {};
+        auto string=static_cast<jstring>(env->CallObjectMethod(text,toString));if(!string || env->ExceptionCheck()) return {};
+        const char* chars=env->GetStringUTFChars(string,nullptr);if(!chars) return {};
+        std::string result(chars);env->ReleaseStringUTFChars(string,chars);return result;
+    }();
+    if(env->ExceptionCheck()) env->ExceptionClear();
+    env->PopLocalFrame(nullptr);if(attached) VM->DetachCurrentThread();return value;
 }
 
-std::string Login(const char *user_key) {
-    JNIEnv *env;
-    VM->AttachCurrentThread(&env, 0);
-	
-	auto looperClass = env->FindClass(OBFUSCATE("android/os/Looper"));
-	auto prepareMethod = env->GetStaticMethodID(looperClass, OBFUSCATE("prepare"), OBFUSCATE("()V"));
-	env->CallStaticVoidMethod(looperClass, prepareMethod);
-	
-	jclass activityThreadClass = env->FindClass(OBFUSCATE("android/app/ActivityThread"));
-	jfieldID sCurrentActivityThreadField = env->GetStaticFieldID(activityThreadClass, OBFUSCATE("sCurrentActivityThread"), OBFUSCATE("Landroid/app/ActivityThread;"));
-	jobject sCurrentActivityThread = env->GetStaticObjectField(activityThreadClass, sCurrentActivityThreadField);
-	
-	jfieldID mInitialApplicationField = env->GetFieldID(activityThreadClass, OBFUSCATE("mInitialApplication"), OBFUSCATE("Landroid/app/Application;"));
-	jobject mInitialApplication = env->GetObjectField(sCurrentActivityThread, mInitialApplicationField);
-	
-	std::string hwid = user_key;
-	hwid += GetAndroidID(env, mInitialApplication);
-	hwid += GetDeviceModel(env);
-	hwid += GetDeviceBrand(env);
-	std::string UUID = GetDeviceUniqueIdentifier(env, hwid.c_str());
-	DeviceBrand = GetDeviceBrand(env);
-    DeviceModel = GetDeviceModel(env);
-    DeviceID = GetAndroidID(env, mInitialApplication);
-	VM->DetachCurrentThread();
-	std::string errMsg;
-	
-	struct MemoryStruct chunk{};
-	chunk.memory = (char *) malloc(1);
-	chunk.size = 0;
-	
-	CURL *curl;
-	CURLcode res;
-	curl = curl_easy_init();
-	
-	if (curl) {
-		std::string api_key = oxorany("https://tonntzyy.x10.mx/connect");
-		curl_easy_setopt(curl, CURLOPT_URL, (api_key.c_str()));
-		curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-		curl_easy_setopt(curl, CURLOPT_DEFAULT_PROTOCOL, "https");
-		
-		struct curl_slist *headers = NULL;
-		headers = curl_slist_append(headers, oxorany("Content-Type: application/x-www-form-urlencoded"));
-		
-		curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-		char data[4096];
-		sprintf(data, oxorany("game=CODMGR&user_key=%s&serial=%s"), user_key, UUID.c_str());
-		curl_easy_setopt(curl, CURLOPT_POSTFIELDS, data);
-		curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteMemoryCallback);
-		curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void *) &chunk);
-		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
-		
-		res = curl_easy_perform(curl);
-		if (res == CURLE_OK) {
-			try {
-				json result = json::parse(chunk.memory);
-				if (result[std::string(OBFUSCATE("status"))] == true) {
- 					std::string token = result[std::string(OBFUSCATE("data"))][std::string(OBFUSCATE("token"))].get<std::string>();
-                    time_t rng = result[std::string(OBFUSCATE("data"))][std::string(OBFUSCATE("rng"))].get<time_t>();
-                    
-                    EXP = result["data"]["EXP"].get<std::string>();
-					mod_status = result["data"]["mod_status"].get<std::string>();
-					
-                    if (rng + 30 > time(0)) {
-						std::string auth = "CODMGR";
-                        auth += "-";
-                        auth += user_key;
-                        auth += "-";
-                        auth += hwid;
-                        auth += "-";        
-                        auth += "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
-                                                                      
-                        bValid = g_Token == g_Auth;
-                                           
-                        if (g_Token == g_Auth) {
-                                                        
-                        }
-                                         
-                   }
-                   
-                   
-                } else {
-					errMsg = result[std::string(oxorany("reason"))].get<std::string>();
-				}
-			} catch (json::exception &e) {
-				errMsg = "{";
-				errMsg += e.what();
-				errMsg += "}\n{";
-				errMsg += chunk.memory;
-				errMsg += "}";
-			}
-		} else {
-			errMsg = curl_easy_strerror(res);
-		}
-	}
-	curl_easy_cleanup(curl);
-	VM->DetachCurrentThread();
-	return bValid ? "OK" : errMsg;
+static bool BuildLicenseSerial(const char *userKey, std::string &serial) {
+    if (!VM || !userKey) return false;
+    JNIEnv *env = nullptr;
+    const jint status = VM->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6);
+    const bool attached = status == JNI_EDETACHED;
+    if (attached && VM->AttachCurrentThread(&env, nullptr) != JNI_OK) return false;
+    if (!attached && status != JNI_OK) return false;
+    if (!env) return false;
+    if (env->PushLocalFrame(32) < 0) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        if (attached) VM->DetachCurrentThread();
+        return false;
+    }
+    const bool success = [&]() -> bool {
+        const auto copyString = [&](jstring text, std::string &out) -> bool {
+            if (!text || env->ExceptionCheck()) return false;
+            const char *value = env->GetStringUTFChars(text, nullptr);
+            if (!value) return false;
+            out = value;
+            env->ReleaseStringUTFChars(text, value);
+            return !env->ExceptionCheck();
+        };
+        jclass threadClass = env->FindClass("android/app/ActivityThread");
+        if (!threadClass) return false;
+        jfieldID threadField = env->GetStaticFieldID(threadClass, "sCurrentActivityThread", "Landroid/app/ActivityThread;");
+        if (!threadField) return false;
+        jobject thread = env->GetStaticObjectField(threadClass, threadField);
+        jfieldID appField = env->GetFieldID(threadClass, "mInitialApplication", "Landroid/app/Application;");
+        if (!thread || !appField) return false;
+        jobject application = env->GetObjectField(thread, appField);
+        jclass contextClass = env->FindClass("android/content/Context");
+        if (!application || !contextClass) return false;
+        jmethodID resolverMethod = env->GetMethodID(contextClass, "getContentResolver", "()Landroid/content/ContentResolver;");
+        if (!resolverMethod) return false;
+        jobject resolver = env->CallObjectMethod(application, resolverMethod);
+        jclass secureClass = env->FindClass("android/provider/Settings$Secure");
+        if (!resolver || !secureClass || env->ExceptionCheck()) return false;
+        jmethodID getString = env->GetStaticMethodID(secureClass, "getString", "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;");
+        if (!getString) return false;
+        jstring androidIdKey = env->NewStringUTF("android_id");
+        if (!androidIdKey) return false;
+        auto androidId = static_cast<jstring>(env->CallStaticObjectMethod(secureClass, getString, resolver, androidIdKey));
+        jclass buildClass = env->FindClass("android/os/Build");
+        if (!buildClass || env->ExceptionCheck()) return false;
+        jfieldID modelField = env->GetStaticFieldID(buildClass, "MODEL", "Ljava/lang/String;");
+        jfieldID brandField = env->GetStaticFieldID(buildClass, "BRAND", "Ljava/lang/String;");
+        if (!modelField || !brandField) return false;
+        auto model = static_cast<jstring>(env->GetStaticObjectField(buildClass, modelField));
+        auto brand = static_cast<jstring>(env->GetStaticObjectField(buildClass, brandField));
+        std::string androidIdValue, modelValue, brandValue;
+        if (!copyString(androidId, androidIdValue) || androidIdValue.empty() ||
+            !copyString(model, modelValue) || !copyString(brand, brandValue)) return false;
+        const std::string seed = std::string(userKey) + androidIdValue + modelValue + brandValue;
+        jclass uuidClass = env->FindClass("java/util/UUID");
+        if (!uuidClass) return false;
+        jmethodID fromBytes = env->GetStaticMethodID(uuidClass, "nameUUIDFromBytes", "([B)Ljava/util/UUID;");
+        jmethodID toString = env->GetMethodID(uuidClass, "toString", "()Ljava/lang/String;");
+        if (!fromBytes || !toString || seed.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) return false;
+        jbyteArray bytes = env->NewByteArray(static_cast<jsize>(seed.size()));
+        if (!bytes) return false;
+        env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(seed.size()), reinterpret_cast<const jbyte *>(seed.data()));
+        if (env->ExceptionCheck()) return false;
+        jobject uuid = env->CallStaticObjectMethod(uuidClass, fromBytes, bytes);
+        if (!uuid || env->ExceptionCheck()) return false;
+        auto value = static_cast<jstring>(env->CallObjectMethod(uuid, toString));
+        const bool valid=copyString(value, serial) && !serial.empty();
+        if(valid) {DeviceID=androidIdValue;DeviceModel=modelValue;DeviceBrand=brandValue;}
+        return valid;
+    }();
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    env->PopLocalFrame(nullptr);
+    if (attached) VM->DetachCurrentThread();
+    return success;
 }
 
 
+
+std::string Login(const char* userKey) {
+    if(!userKey || !*userKey) return "Enter a license key";
+    const std::string input(userKey);
+    const auto first=input.find_first_not_of(" \t\n\r\v\f");
+    if(first==std::string::npos) return "Enter a license key";
+    const auto last=input.find_last_not_of(" \t\n\r\v\f");
+    const auto key=input.substr(first,last-first+1);
+    if(key.size()>128) return "License key is too long";
+    std::string serial;
+    if(!BuildLicenseSerial(key.c_str(),serial)) return "Unable to identify this device";
+    return license::Authenticate(key,serial,license::FetchPanel);
+}

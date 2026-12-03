@@ -26,7 +26,7 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
         try {
             ui_assets_save(['use_launcher_video'=>isset($_POST['use_launcher_video']),
                 'logo_video_url'=>$_POST['logo_video_url']??'', 'logo_image_url'=>$_POST['logo_image_url']??'',
-                'brand_logo_url'=>$_POST['brand_logo_url']??'', 'brand_label'=>$_POST['brand_label']??'EXTREME']);
+                'brand_logo_url'=>$_POST['brand_logo_url']??'', 'brand_label'=>$_POST['brand_label']??'SHAI']);
             $saved=true;
         } catch (Throwable $exception) {$error=$exception->getMessage();}
     }
@@ -34,10 +34,10 @@ if (($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
 try {$assets=ui_assets_read();} catch (Throwable $exception) {$assets=ui_assets_defaults();$error=$exception->getMessage();}
 ?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>UI assets · EXTREME</title><style>
+<title>UI assets · SHAI</title><style>
 :root{font-family:Inter,system-ui,sans-serif;color:#211b32;background:#eee7ff;line-height:1.5}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#fff 0,transparent 60%),#eee7ff}main{max-width:850px;margin:auto;padding:32px 18px 64px}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}h1{font-size:26px;letter-spacing:-.7px;margin:0}h2{font-size:19px;margin:0 0 8px}p{color:#71667f;margin:8px 0 18px}a{color:#7051c8;text-decoration:none}.card{padding:26px;margin:18px 0;background:#ffffffb8;border:1px solid #fff;border-radius:28px;box-shadow:0 18px 48px #b2a1db26}label{display:block;margin-top:20px;color:#51475d}input[type=url],input[type=text],input[type=password]{font:inherit;width:100%;padding:14px 16px;margin-top:7px;border:1px solid #e6dff2;border-radius:16px;box-shadow:inset 0 3px 10px #b7a4d916;background:#faf7ff;color:#312642}input[type=checkbox]{accent-color:#8c43ed;margin-right:9px}button{font:inherit;font-weight:600;border:0;border-radius:17px;background:linear-gradient(135deg,#ad68ff,#7b31d8);color:white;padding:14px 23px;margin-top:23px;box-shadow:0 7px 22px #8c43ed30;cursor:pointer}.note{padding:13px 17px;border-radius:15px;background:#e2d7fa}.bad{background:#ffe3e9;color:#8e2240}.good{background:#dff5e8;color:#205c38}.preview{display:flex;gap:18px;align-items:center;margin-top:16px;min-height:70px}.preview img,.preview video{width:96px;height:80px;object-fit:cover;border-radius:14px;background:#e7def3}.brand{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700;letter-spacing:3px;color:#8663bd;font-size:12px;max-height:130px}.hint{font-size:13px;color:#85788f}.footer{position:sticky;bottom:14px;text-align:right}.footer button{margin:0}@media(max-width:550px){main{padding:20px 14px 45px}.card{padding:23px;border-radius:25px}header{align-items:flex-start;gap:12px}h1{font-size:24px}}
 </style></head><body><main>
-<header><div><h1>UI assets</h1><span class="hint">EXTREME · Menu branding</span></div><a href="online-libraries.php">Library panel ↗</a></header>
+<header><div><h1>UI assets</h1><span class="hint">SHAI · Menu branding</span></div><a href="online-libraries.php">Library panel ↗</a></header>
 <?php if ($error!==''): ?><p class="note bad" role="alert"><?=asset_h($error)?></p><?php endif ?>
 <?php if ($saved): ?><p class="note good" role="status">Asset links saved. Open menus check for updates within a minute.</p><?php endif ?>
 <?php if (empty($_SESSION['in'])): ?>

@@ -10,8 +10,8 @@ int main() {
     for(const auto* url:{"http://example.com/a.mp4","https://u:p@example.com/a.mp4","https://example.com:443/a.mp4",
         "https://example.com/a.mp4#x","https://example.com/a.mp4\n","https://example.com/a.html"}) assert(!ValidUrl(url,true));
     Settings settings;
-    assert(Parse("{\"schema\":1,\"use_launcher_video\":true,\"brand_label\":\"EXTREME\"}",settings));
-    assert(settings.useLauncherVideo && settings.brandLabel=="EXTREME");
+    assert(Parse("{\"schema\":1,\"use_launcher_video\":true,\"brand_label\":\"SHAI\"}",settings));
+    assert(settings.useLauncherVideo && settings.brandLabel=="SHAI");
     assert(!Parse("{\"schema\":2}",settings));
     assert(!Parse("{\"schema\":1,\"brand_label\":\"<script>\"}",settings));
     assert(!Parse("{\"schema\":1,\"logo_image_url\":\"javascript:alert(1)\"}",settings));

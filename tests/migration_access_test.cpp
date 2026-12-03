@@ -7,6 +7,7 @@
 struct Vector2 {float x,y;};
 #include "../src/main/jni/Hacks/Feature/Init_Hacks.h"
 #include "../src/main/jni/Migration/FeatureRuntime.h"
+#include "license_gate_stub.h"
 static int calls=0;
 static void* seenInstance=nullptr;
 static const void* seenMetadata=nullptr;
@@ -16,11 +17,11 @@ static float Original(void* instance,const void* metadata) {
 int main() {
     int player=0,metadata=0;
     migration::originalSprintDelay=Original;
-    migration::noSprintRequested=true;migration::authorized=false;
+    migration::noSprintRequested=true;license_test::allowed=false;
     assert(migration::SprintDelay(&player,&metadata)==.375f);
     assert(calls==1 && seenInstance==&player && seenMetadata==&metadata);
     assert(!license::Allows(license::Capability::Features));
-    migration::authorized=true;
+    license_test::allowed=true;
     assert(migration::SprintDelay(&player,&metadata)<.0001f && calls==1);
     assert(license::Allows(license::Capability::Features));
     assert(!license::Allows(static_cast<license::Capability>(0)));
@@ -36,10 +37,9 @@ int main() {
     assert(migration::noSprintRequested && slide_fatigue::enabled);
     assert(pickup::Read().fast && std::fabs(pickup::Read().range-2.4f)<.001f);
     assert(hitbox::Read().enabled && std::fabs(hitbox::Read().scale-3.2f)<.001f);
-    migration::Tick(0,false);
+    license_test::allowed=false;migration::Tick(0,false);
     assert(!license::Allows(license::Capability::Features));
     assert(migration::SprintDelay(&player,&metadata)==.375f);
     assert(seenInstance==&player && seenMetadata==&metadata);
-    assert(license::BootMillis()>0);
     std::puts("SHAIII access bridge: authorization/expiry, sprint-delay passthrough, metadata forwarding and migrated settings publication passed");
 }

@@ -49,7 +49,7 @@ bool Parse(const std::string& text, Settings& settings) {
         candidate.videoUrl=data.value("logo_video_url",std::string());
         candidate.logoUrl=data.value("logo_image_url",std::string());
         candidate.brandLogoUrl=data.value("brand_logo_url",std::string());
-        candidate.brandLabel=data.value("brand_label",std::string("EXTREME"));
+        candidate.brandLabel=data.value("brand_label",std::string("SHAI"));
         if (!ValidUrl(candidate.videoUrl,true) || !ValidUrl(candidate.logoUrl,false) || !ValidUrl(candidate.brandLogoUrl,false) ||
             candidate.brandLabel.empty() || candidate.brandLabel.size()>24) return false;
         for (unsigned char c:candidate.brandLabel) if (!(c>='A'&&c<='Z') && !(c>='0'&&c<='9') && c!=' ' && c!='-' && c!='_') return false;
@@ -127,7 +127,7 @@ std::string Fetch(const std::string& url,const std::string& ca,std::size_t maxim
     curl_easy_setopt(curl,CURLOPT_CAINFO,ca.c_str());
     curl_easy_setopt(curl,CURLOPT_FOLLOWLOCATION,1L);curl_easy_setopt(curl,CURLOPT_MAXREDIRS,3L);
     curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,8L);curl_easy_setopt(curl,CURLOPT_TIMEOUT,25L);
-    curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);curl_easy_setopt(curl,CURLOPT_USERAGENT,"EXTREME-UI/1.0");
+    curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);curl_easy_setopt(curl,CURLOPT_USERAGENT,"SHAI-UI/1.0");
     curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,Receive);curl_easy_setopt(curl,CURLOPT_WRITEDATA,&transfer);
     const auto code=curl_easy_perform(curl);long status=0;
     curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status);curl_easy_cleanup(curl);

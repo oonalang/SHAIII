@@ -62,6 +62,7 @@ FILE_LIST += $(wildcard $(LOCAL_PATH)/libzip/*.c)
 FILE_LIST += $(filter-out %.bak,$(wildcard $(LOCAL_PATH)/*.c*))
 FILE_LIST += $(wildcard $(LOCAL_PATH)/Trigger/*.cpp)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/Migration/*.cpp)
+FILE_LIST += $(wildcard $(LOCAL_PATH)/Security/*.cpp)
 FILE_LIST += $(LOCAL_PATH)/UI/UiAssets.cpp
 FILE_LIST += $(LOCAL_PATH)/System/Hooks/Hitbox.cpp
 

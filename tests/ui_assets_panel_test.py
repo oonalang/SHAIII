@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='shaiii-assets-panel-') as directory:
         for _ in range(60):
             try:status,body=request('/ui-assets.php');break
             except OSError:time.sleep(.05)
-        assert status==200 and json.loads(body)['brand_label']=='EXTREME'
+        assert status==200 and json.loads(body)['brand_label']=='SHAI'
         assert request('/ui-assets.php',{'action':'save'})[0]==405
         status,body=request('/ui-assets-admin.php');assert status==200 and 'Sign in' in body
         csrf=re.search(r'name="csrf" value="([a-f0-9]+)"',body).group(1)
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix='shaiii-assets-panel-') as directory:
         assert request('/ui-assets-admin.php',{'action':'save','csrf':'bad'})[0]==403
         assert request('/ui-assets-admin.php',{'action':'login','csrf':csrf,'user':'fixture-admin','pass':'fixture-password'})[0]==303
         status,body=request('/ui-assets-admin.php');assert status==200 and 'Menu logo video' in body
-        values=dict(action='save',csrf=csrf,use_launcher_video='on',logo_video_url='',logo_image_url='https://cdn.example.com/logo.png',brand_logo_url='',brand_label='EXTREME')
+        values=dict(action='save',csrf=csrf,use_launcher_video='on',logo_video_url='',logo_image_url='https://cdn.example.com/logo.png',brand_logo_url='',brand_label='SHAI')
         status,body=request('/ui-assets-admin.php',values);assert status==200 and 'Asset links saved' in body
         data=json.loads(request('/ui-assets.php')[1]);assert data['use_launcher_video'] is True and data['logo_image_url'].endswith('logo.png')
         previous=(root/'data/ui-assets.json').read_bytes()

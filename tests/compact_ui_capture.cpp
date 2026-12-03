@@ -8,6 +8,10 @@
 #include <vector>
 #include <cstdio>
 JavaVM* VM=nullptr;
+static bool AccessMode=false,AccessPending=false,AccessRemember=false;
+static char AccessKey[129]{};
+static std::string AccessError;
+static int Submissions=0,Pastes=0;
 
 static void Background(int width,int height) {
     glViewport(0,0,width,height);glDisable(GL_SCISSOR_TEST);
@@ -30,7 +34,12 @@ static void Frame(int width=1280,int height=720) {
     auto& io=ImGui::GetIO();io.DisplaySize=ImVec2(width,height);io.DeltaTime=1.f/60.f;
     ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(width,height);
     clay::Capture(width,height,StudioUI::ContentVisible,false,ImGui::GetTime());
-    StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    if(AccessMode) {
+        custom::touch::Update();StudioUI::Theme theme(menu);
+        const auto actions=StudioUI::DrawAccessPanel(AccessKey,sizeof(AccessKey),AccessRemember,AccessPending,AccessError);
+        Submissions+=actions.submit;Pastes+=actions.paste;
+    } else StudioUI::Draw();
+    ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     assert(glGetError()==GL_NO_ERROR);
     assert(GImGui->StyleVarStack.Size==0 && GImGui->ColorStack.Size==0);
 }
@@ -80,6 +89,11 @@ static void InputChecks() {
     assert(StudioUI::CompactPosition.x>before.x+20 && StudioUI::CompactPosition.y>before.y+10);
     Click(Point(866,16));assert(!StudioUI::ContentVisible);
     Click(ImVec2(640,720-StudioUI::S(18)));assert(StudioUI::ContentVisible);
+    Click(Point(88,478));assert(StudioUI::Page==7);
+    StudioUI::Page=4;Frame();Frame();
+    Click(Point(150,478));assert(StudioUI::Page==8);
+    for(int page=0;page<9;++page) {StudioUI::Page=page;Frame();Frame();}
+    StudioUI::Page=1;
     std::puts("Destination UI: seven sidebar routes, feature bindings, drag/collapse/restore, tap cancellation, single-rate touch scrolling and slider gestures passed");
 }
 static void MultisampleCheck() {
@@ -93,6 +107,29 @@ static void MultisampleCheck() {
     GLint current;glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&current);assert(static_cast<GLuint>(current)==fbo);
     glBindFramebuffer(GL_FRAMEBUFFER,0);glDeleteFramebuffers(1,&fbo);glDeleteRenderbuffers(1,&buffer);
     std::puts("Frosted glass: multisample framebuffer resolve and framebuffer-state restoration passed");
+}
+static ImVec2 AccessPoint(float x,float y) {return StudioUI::Add(StudioUI::AccessPosition,StudioUI::V(x,y));}
+static void AccessChecks(const std::filesystem::path& output) {
+    AccessMode=true;AccessError.clear();
+    for(const auto size:{ImVec2(1280,720),ImVec2(640,360),ImVec2(360,720)}) {
+        for(int i=0;i<4;++i) Frame(size.x,size.y);
+        assert(StudioUI::AccessPosition.x>=0 && StudioUI::AccessPosition.y>=0);
+        assert(StudioUI::AccessSize.x<size.x && StudioUI::AccessSize.y<size.y);
+        const auto name=size.x==1280?"login":size.x==640?"login-landscape":"login-portrait";
+        Save(output/(std::string(name)+".ppm"),size.x,size.y);
+    }
+    Frame();Frame();
+    Click(AccessPoint(80,185));assert(AccessRemember);
+    Click(AccessPoint(90,227));assert(Pastes==1);
+    std::snprintf(AccessKey,sizeof(AccessKey),"%s","fixture-key");
+    Click(AccessPoint(340,227));assert(Submissions==1);
+    AccessPending=true;Frame();Click(AccessPoint(340,227));Click(AccessPoint(80,185));
+    assert(Submissions==1 && AccessRemember);
+    Save(output/"login-pending.ppm",1280,720);
+    AccessPending=false;AccessError="Access key rejected";Frame();
+    Save(output/"login-rejected.ppm",1280,720);
+    AccessMode=false;AccessKey[0]='\0';Frame();
+    std::puts("SHAI login UI: centered landscape/portrait layouts, remember/paste/submit controls, pending-input lockout and readable panel rejection passed");
 }
 int main(int argc,char** argv) {
     assert(argc==2 || argc==3);const std::filesystem::path output(argv[1]);std::filesystem::create_directories(output);
@@ -134,7 +171,7 @@ int main(int argc,char** argv) {
     StudioUI::Page=1;StudioUI::ContentVisible=true;io.DisplaySize=ImVec2(1280,720);io.DeltaTime=8.f;
     ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(1280,720);clay::Capture(1280,720,true,false,ImGui::GetTime());StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     Save(output/"video-later.ppm",1280,720);assert(glGetError()==GL_NO_ERROR);
-    InputChecks();MultisampleCheck();
+    AccessChecks(output);InputChecks();MultisampleCheck();
     ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext();eglTerminate(display);
     std::puts("Destination UI: production controls and frosted shader rendered in five layouts; balanced stacks and GL state passed");
 }

@@ -12,7 +12,7 @@ The page provides:
 
 1. **Menu logo video** — inherit the launcher clip from the library panel, or use a separate direct HTTPS MP4 / WebM link.
 2. **Fallback logo** — direct HTTPS PNG / JPEG link, displayed when no usable video is available.
-3. **Brand mark and vertical label** — separate PNG / JPEG logo and a label such as `EXTREME`.
+3. **Brand mark and vertical label** — separate PNG / JPEG logo and a label such as `SHAI`.
 
 Keep **Use the current launcher video from the library panel** selected to reuse the clip already configured there. Saving an empty separate video link with inheritance off disables the video. Image links may be empty to use the built-in mark.
 

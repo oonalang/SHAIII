@@ -17,7 +17,7 @@ inline std::atomic<bool> utilitiesReady{false}, installing{false};
 inline bool attempted = false;
 inline float (*originalSprintDelay)(void*, const void*) = nullptr;
 inline float SprintDelay(void* instance, const void* metadata) {
-    if (instance && authorized.load() && noSprintRequested.load()) return .00001f;
+    if (instance && license::Allows(license::Capability::Features) && noSprintRequested.load()) return .00001f;
     return originalSprintDelay ? originalSprintDelay(instance, metadata) : 0.f;
 }
 #ifndef STUDIO_STANDALONE_PREVIEW
@@ -58,6 +58,7 @@ inline void Start(std::uintptr_t) {}
 #endif
 
 inline void Tick(std::uintptr_t base, bool validSession) {
+    validSession=validSession && license::Allows(license::Capability::Features);
     const bool previous = authorized.exchange(validSession);
     noSprintRequested = Config.ExtraMenu.NoSprintFire;
     slide_fatigue::Publish(Config.ExtraMenu.NoSlideFatigue);

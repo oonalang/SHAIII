@@ -1439,7 +1439,7 @@ bool INFO;
 static ImVec2 lastWindowPos;
 static bool g_Initialized = false;
 static bool isLogin = false;
-static char s[64];
+static char s[129];
 static std::string storedKey = "";
 static bool showFloatingIcon = false;
 //============
@@ -1574,11 +1574,11 @@ StretchScreen::Apply(screenWidth, screenHeight);
 
 ImDrawList* draw = ImGui::GetBackgroundDrawList();
 DrawESP(draw, screenWidth, screenHeight, get_density());
-if(isLogin && bValid && g_Auth==g_Token)
+if(license::Allows(license::Capability::Features))
     PhantomTrigger::DrawTriggerDot(draw,screenWidth,screenHeight);
 AimBot_Func();
 StudioUI::Draw();
-migration::Tick(m_unity,isLogin && bValid && g_Auth==g_Token);
+migration::Tick(m_unity,license::Allows(license::Capability::Features));
 
 ImGui::Render();
       if (HIDEESP && old_eglSwapBuffers != nullptr) {

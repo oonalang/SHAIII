@@ -124,9 +124,12 @@ static bool Tap(const char* id,ImVec2 size) {
     return pressed && (!custom::touch::Applies() || custom::touch::Tap());
 }
 static bool Button(const char* label,ImVec2 size=ImVec2(0,0),bool primary=false) {
-    if(primary) ImGui::PushStyleColor(ImGuiCol_Button,ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+    if(primary) {
+        ImGui::PushStyleColor(ImGuiCol_Button,ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+        ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(.06f,.08f,.12f,1.f));
+    }
     const bool clicked=ImGui::Button(label,size);
-    if(primary) ImGui::PopStyleColor();
+    if(primary) ImGui::PopStyleColor(2);
     if(ImGui::IsItemHovered() && Description(label)[0]) ImGui::SetTooltip("%s",Description(label));
     return clicked && !(ImGui::IsMouseReleased(0) && ImGui::GetIO().MouseDragMaxDistanceSqr[0]>S(8)*S(8));
 }
@@ -171,6 +174,9 @@ static void Icon(ImDrawList* d, ImVec2 p, float size, int kind, ImU32 color) {
 }
 static void EndGrid() {
     if(GridOpen) { ImGui::EndTable(); GridOpen=false; }
+}
+static int NavIconIdx(int page) {
+    return page==0?0:page==1?1:page==2?2:(page==3 || page==5)?3:4;
 }
 static void NextCell(bool fullWidth=false) {
     if(!GridOpen) {

@@ -3,9 +3,7 @@
 namespace StudioUI {
 static ImVec2 CompactPosition(-1,-1),CompactDisplay;
 static void BrandMark(ImDrawList* draw,ImVec2 at,float side,ImU32 color) {
-    const float width=side*.22f;
-    draw->AddLine(ImVec2(at.x+width,at.y),ImVec2(at.x+side-width,at.y+side),color,S(2));
-    draw->AddLine(ImVec2(at.x+side-width,at.y),ImVec2(at.x+width,at.y+side),color,S(2));
+    shai::Mark(draw,at,side,color);
 }
 static void VerticalBrand(ImDrawList* draw,ImVec2 pos,ImVec2 size,float rail) {
     const auto data=ui_assets::Read();
@@ -38,7 +36,7 @@ static void CompactPanel() {
         ImGui::SetCursorPos(ImVec2(0,0));
         if(Tap("##restore",V(70,24))) ContentVisible=true;
         Glass(ImGui::GetWindowDrawList(),ImGui::GetWindowPos(),V(70,24),8);
-        Text(ImGui::GetWindowDrawList(),Add(ImGui::GetWindowPos(),V(9,5)),11,Ink(),"EXTREME");
+        Text(ImGui::GetWindowDrawList(),Add(ImGui::GetWindowPos(),V(9,5)),11,Ink(),"SHAI");
         ImGui::End();return;
     }
     CompactPosition.x=Clamp(CompactPosition.x,0,std::max(0.f,display.x-size.x));

@@ -8,7 +8,7 @@ namespace ui_assets {
 inline constexpr std::size_t videoLimit = 32u * 1024u * 1024u;
 struct Settings {
     bool useLauncherVideo = true;
-    std::string videoUrl, logoUrl, brandLogoUrl, brandLabel = "EXTREME";
+    std::string videoUrl, logoUrl, brandLogoUrl, brandLabel = "SHAI";
 };
 struct Pixels {
     int width = 0, height = 0, frames = 1, columns = 1, frameSize = 64;

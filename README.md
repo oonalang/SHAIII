@@ -1,8 +1,8 @@
-# EXTREME · SHAIII
+# SHAI
 
-SHAIII's uploaded `JAYHAXX REBRAND (1).zip` is extracted here as an editable Android project. The original ZIP remains unchanged. The feature migration comes from `oonalang/NPC`, branch `SHAI-REUI-IMPORT`, commit `8a418713e66d1c70b1be66e7d1b287b8b8c16856`, and is adapted to SHAIII's existing configuration, login and SkinHax runtime.
+SHAIII's uploaded `JAYHAXX REBRAND (1).zip` is extracted here as an editable Android project. The original ZIP remains unchanged. The feature migration comes from `oonalang/NPC`, branch `SHAI-REUI-IMPORT`, commit `8a418713e66d1c70b1be66e7d1b287b8b8c16856`, and is adapted to SHAIII's existing configuration and SkinHax runtime, with the SHAI panel’s signed-session login client.
 
-![Frosted movement page](docs/previews/movement.png)
+![SHAI login](docs/previews/login.png)
 
 The preview uses a checkerboard to make background blur visible. It renders the production UI and OpenGL ES shader on Mesa; it is not a gameplay screenshot.
 
@@ -19,22 +19,32 @@ The preview uses a checkerboard to make background blur visible. It renders the 
 | Fast pickup | Movement | Faster pickup scan timing through the migrated pickup hook |
 | Equippable blueprints with tiers | Settings | Native equip / selection / equipped-state hooks; All, Mythic, Legendary, Epic and Common filters |
 
-`Migration/FeatureRuntime.h` installs and publishes the migrated controls. `Migration/AccessBridge.cpp` uses SHAIII's authenticated session. Blueprint equipment uses `OblivionSkinHax::DatabaseSnapshot()` and `SelectSkin()` so its existing skin pipeline stays in use. The overlapping legacy hitbox hook is removed from installation.
+`Migration/FeatureRuntime.h` installs and publishes the migrated controls. `Security/LicenseRuntime.cpp` verifies and renews the SHAI panel’s signed sessions; migrated feature hooks check its capabilities. Blueprint equipment uses `OblivionSkinHax::DatabaseSnapshot()` and `SelectSkin()` so its existing skin pipeline stays in use. The overlapping legacy hitbox hook is removed from installation.
 
 The imported native profiles target the NPC 1.6.59 ARM64 game build. Startup checks the supported binary and entrypoints before installing the migrated hooks. Pickup and fatigue controls remain disabled while their native hooks are unavailable.
 
+## Panel connection
+
+The client posts to **`https://ethnir.x10.mx/connect.php`**, using the deployed `protocol=2`, `game=CODMGR`, `build=1` contract. It sends the entered key, the existing Android device UUID and a fresh nonce, then verifies the returned RSA/SHA-256 session against the panel’s pinned public key. The signing key ID is `0852889cfc586045360d90b2576a0e1553419397fa20580eb42d4312de0b419f`; it was verified against all three live published release signatures.
+
+Login runs off the render thread. Sessions renew every 60 seconds, with a maximum lease of 180 seconds; rejection or expiry returns the UI to sign-in and disables migrated feature access. The old legacy token / empty-string comparison is removed. Clipboard access preserves the thread’s JNI attachment and releases Java string references. License inputs support keys up to the panel’s 128-byte limit.
+
+The existing live authentication endpoint already supports this client. The separate PHP add-on supplies the new branding editor. No authentication PHP files are replaced by this update. Tests use a temporary signed PHP fixture for successful sign-in, renewal, replay, expiry and revocation. The production HTTP transport and the Android trust callback compiled on the host (with the Cloud proxy CA trust retained) were also checked against the live endpoint with a deliberately invalid random key, receiving the expected panel rejection; no real user key or device slot was used.
+
 ## Interface
+
+- A centered, frosted **SHAI 1.1** login in both orientations, replacing the old full-height purple screen and embedded logo.
 
 - Actual downsampled framebuffer blur, dark translucent tint and rounded glass edges, including an MSAA resolve path.
 - One sidebar with a page title; the duplicate top navigation is no longer rendered.
 - Looping library video in the upper sidebar tile, replacing the letter badge.
-- Mini brand mark and a complete vertical **EXTREME** label, replacing the palette dots.
+- Mini brand mark and a complete vertical **SHAI** label, replacing the palette dots.
 - Compact controls, touch scrolling, canceled-tap protection, horizontal slider gestures, draggable video tile and collapse / restore.
 - Existing Visuals, Movement, Aim, Memory, Skins, Home, About and Build content remains reachable.
 
 The layout adapts Velocity's spacing, accent and compact rail to the project's ImGui / OpenGL ES renderer. Velocity's Windows DirectX renderer is not linked.
 
-[Small landscape preview](docs/previews/landscape.png) · [Aim](docs/previews/trigger.png) · [Blueprint settings](docs/previews/blueprints.png)
+[Main menu](docs/previews/movement.png) · [Small landscape preview](docs/previews/landscape.png) · [Aim](docs/previews/trigger.png) · [Blueprint settings](docs/previews/blueprints.png)
 
 ## Remote video, logos and label
 
@@ -68,8 +78,11 @@ tests/run-trigger-tests.sh
 tests/run-slide-fatigue-tests.sh
 tests/run-migrated-feature-tests.sh
 tests/run-ui-assets-tests.sh
+PHP=/path/to/php tests/run-panel-tests.sh
 python3 tests/ui_assets_panel_test.py --php /path/to/php
 ```
+
+The panel suite includes signed PHP/C++ round trips, renewal and replay rejection, revocation, device-seat limits, concurrent login, response parsing and authorization expiry. `tests/run-panel-tests.sh --live-invalid-key` additionally checks the deployed HTTPS transport with a deliberately invalid random key.
 
 These suites cover trigger decisions and native profile rejection; pickup / fatigue restoration; hitbox geometry, ownership and callback passthrough; tier filtering and the SkinHax equipment adapter; authorization expiry and sprint metadata; media manifests and loop timing; and PHP authentication, CSRF, atomic saves and preservation of existing license data. Feature and media host tests use AddressSanitizer / UndefinedBehaviorSanitizer. Native game methods in the callback tests are fixtures, so passing them does not establish live gameplay behavior.
 
@@ -79,7 +92,7 @@ On Linux with Mesa EGL / GLES development headers, a JDK JNI header, C++17 and P
 JNI_INCLUDE_DIR="$JAVA_HOME/include" tools/capture-ui.sh /tmp/shaiii-ui
 ```
 
-This renders five layouts and tests all seven sidebar routes, migrated control bindings, slider gestures, scrolling, canceled taps, drag, collapse / restore, balanced ImGui stacks, shader execution and multisample framebuffer restoration. For the configured clip, the review run supplied `VIDEO_ATLAS` as a raw 1024×576 RGBA atlas of 132 center-cropped 64×64 frames over 16.466667 seconds. Without that optional fixture, captures show the built-in logo.
+This renders five menu layouts plus landscape / portrait login, pending and rejected states, and tests all seven sidebar routes, migrated control bindings, slider gestures, scrolling, canceled taps, drag, collapse / restore, pending-login lockout, balanced ImGui stacks, shader execution and multisample framebuffer restoration. For the configured clip, the review run supplied `VIDEO_ATLAS` as a raw 1024×576 RGBA atlas of 132 center-cropped 64×64 frames over 16.466667 seconds. Without that optional fixture, captures show the built-in logo.
 
 ## Source notices
 

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function ui_assets_defaults(): array {
     return ['use_launcher_video'=>true,'logo_video_url'=>'','logo_image_url'=>'',
-        'brand_logo_url'=>'','brand_label'=>'EXTREME'];
+        'brand_logo_url'=>'','brand_label'=>'SHAI'];
 }
 function ui_assets_url(string $url, bool $video): bool {
     if ($url === '') return true;
