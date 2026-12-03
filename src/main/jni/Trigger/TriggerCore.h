@@ -5,6 +5,11 @@
 namespace PhantomTrigger {
 
 enum class Mode : std::uint8_t { Both, ADSOnly };
+enum class DelayMode : std::uint8_t { Custom, Randomized };
+inline constexpr int MaxDelayMs = 1000;
+inline constexpr int UnsetDelayMin = -1;
+inline constexpr int RandomDelayMinMs = 10;
+inline constexpr int RandomDelayMaxMs = 30;
 
 
 enum class FireMode : std::uint8_t {
@@ -20,7 +25,28 @@ struct Settings {
     bool enabled = false;
     Mode mode = Mode::Both;
     bool showDot = false;
+    DelayMode delayMode = DelayMode::Custom;
+    int delayMinMs = UnsetDelayMin;
+    int delayMaxMs = 0;
 };
+
+inline void NormalizeDelay(Settings& settings) noexcept {
+    if (settings.delayMode != DelayMode::Custom && settings.delayMode != DelayMode::Randomized)
+        settings.delayMode = DelayMode::Custom;
+    if (settings.delayMaxMs < 0) settings.delayMaxMs = 0;
+    if (settings.delayMaxMs > MaxDelayMs) settings.delayMaxMs = MaxDelayMs;
+    if (settings.delayMinMs < UnsetDelayMin) settings.delayMinMs = UnsetDelayMin;
+    if (settings.delayMinMs > settings.delayMaxMs) settings.delayMinMs = settings.delayMaxMs;
+}
+
+struct DelayBounds { int minimum, maximum; };
+inline DelayBounds GetDelayBounds(Settings settings) noexcept {
+    NormalizeDelay(settings);
+    if (settings.delayMode == DelayMode::Randomized)
+        return {RandomDelayMinMs, RandomDelayMaxMs};
+    return {settings.delayMinMs == UnsetDelayMin ? settings.delayMaxMs : settings.delayMinMs,
+            settings.delayMaxMs};
+}
 
 
 struct ContextIdentity {
@@ -131,14 +157,17 @@ public:
                                  fireMode_ != frame.fireMode;
         mode_ = settings.mode;
         fireMode_ = frame.fireMode;
+        if (modeChanged) ResetDelay();
 
         if (frame.manualActive) {
+            ResetDelay();
 
             phase_ = Phase::Idle;
             return {};
         }
 
         if (phase_ == Phase::RejectedRelease) {
+            ResetDelay();
             phase_ = Phase::Rearm;
             return {};
         }
@@ -174,7 +203,10 @@ public:
 
         if (IsAutomatic(frame.fireMode)) {
             const bool wasHeld = IsOwned();
-            if (!wasHeld && !frame.shotReady) return {};
+            if (!wasHeld) {
+                if (!frame.shotReady) { ResetDelay(); return {}; }
+                if (!DelayReady(settings, frame)) return {};
+            }
             phase_ = Phase::Held;
 
 
@@ -199,8 +231,10 @@ public:
             phase_ = Phase::Idle;
         }
         if (!frame.shotReady && !prepareFollowup) {
+            ResetDelay();
             return {};
         }
+        if (!DelayReady(settings, frame)) return {};
 
         RememberSubmission(frame);
         phase_ = frame.shotReady ? Phase::Held : Phase::Primed;
@@ -245,6 +279,14 @@ private:
                mode == FireMode::BurstSingle || mode == FireMode::SingleRelease;
     }
 
+    static bool HoldEligible(const Settings& settings, const Frame& frame) noexcept {
+        const bool validMode = settings.mode == Mode::Both ||
+                               settings.mode == Mode::ADSOnly;
+        return settings.enabled && validMode && frame.contextValid &&
+               frame.bindingsReady && frame.ammoAvailable &&
+               IsSupported(frame.fireMode);
+    }
+
     static bool StateEligible(const Settings& settings, const Frame& frame) noexcept {
         const bool validMode = settings.mode == Mode::Both ||
                                settings.mode == Mode::ADSOnly;
@@ -265,13 +307,42 @@ private:
         return HasOwnedInput();
     }
 
+    void ResetDelay() noexcept { delayPending_ = false; }
+
+    bool DelayReady(const Settings& settings, const Frame& frame) noexcept {
+        const auto bounds = GetDelayBounds(settings);
+        if (bounds.maximum == 0) { ResetDelay(); return true; }
+        if (!delayPending_ || bounds.minimum != delayBounds_.minimum ||
+            bounds.maximum != delayBounds_.maximum || frame.nowMillis < delayStarted_) {
+            delayPending_ = true;
+            delayStarted_ = frame.nowMillis;
+            delayBounds_ = bounds;
+            std::uint64_t sample = frame.nowMillis ^ (frame.updateId * 0x9e3779b97f4a7c15ULL)
+                ^ (++delaySerial_ * 0xbf58476d1ce4e5b9ULL);
+            sample ^= sample >> 30;
+            sample *= 0xbf58476d1ce4e5b9ULL;
+            sample ^= sample >> 27;
+            sample *= 0x94d049bb133111ebULL;
+            sample ^= sample >> 31;
+            delayWait_ = static_cast<std::uint64_t>(bounds.minimum) +
+                sample % static_cast<std::uint64_t>(bounds.maximum - bounds.minimum + 1);
+        }
+        if (frame.nowMillis - delayStarted_ < delayWait_) return false;
+        ResetDelay();
+        return true;
+    }
+
     Intent ReleaseOwned() noexcept {
+        ResetDelay();
         const bool wasHeld = IsOwned();
         phase_ = Phase::Idle;
         return wasHeld ? Intent{false, false, true, false} : Intent{};
     }
 
     ContextIdentity identity_{};
+    DelayBounds delayBounds_{0, 0};
+    std::uint64_t delayStarted_ = 0, delayWait_ = 0, delaySerial_ = 0;
+    bool delayPending_ = false;
     std::uint64_t lastUpdate_ = 0;
     std::uint64_t submittedShotSerial_ = 0;
     std::uint64_t submittedMillis_ = 0;
