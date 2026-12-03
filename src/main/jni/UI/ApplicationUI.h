@@ -2,6 +2,9 @@
 #include "StudioComponents.h"
 #include "../Trigger/TriggerRuntime.h"
 #include "../Trigger/TriggerDotStyle.h"
+#ifndef STUDIO_STANDALONE_PREVIEW
+#include "../System/Audio/MusicService.h"
+#endif
 #include "../Migration/FeatureRuntime.h"
 #include "../BlueprintTierFilter.h"
 #include <string>
@@ -32,6 +35,7 @@ static int Page=6;
 static std::string AuthError;
 static bool ContentVisible = true;
 static float MenuZoom = 1.f;
+static bool Handcam = false;
 static const char* Pages[]{"Visuals", "Movement", "Aim", "Memory", "Settings", "Skins", "Home", "About", "Build"};
 static void HomeTab();
 static void AboutTab();
@@ -200,7 +204,12 @@ static void MemoryControls() {
             Toggle("Two Gulag tickets", &Config.ExtraMenu.TestGulag);
             Toggle("Jet boost + jump", &Config.ExtraMenu.JetJ);
         });
-        ControlCard("Recording", [] { Toggle("HIDE RECORD", &HIDEESP); });
+        ControlCard("Recording", [] {
+            Toggle("HIDE RECORD", &HIDEESP);
+            Toggle("Clear Display", &Config.ESPMenu.ClearDisplay);
+            if(Button("HandCam Mode")) { Handcam=true; HIDEESP=true; ContentVisible=false; ResetGestures(); }
+            ImGui::TextDisabled("Tap bottom-center to restore HandCam.");
+        });
     });
 }
 
@@ -233,6 +242,48 @@ static void SystemControls() {
             Toggle("Anti FPS drop", &checkboxStates["anti"]);
             const float fps = ImGui::GetIO().Framerate;
             ImGui::Text("%.0f FPS  /  %.2f ms per frame", fps, fps > 0 ? 1000.f / fps : 0.f);
+        });
+        ControlCard("Music player", [] {
+#ifndef STUDIO_STANDALONE_PREVIEW
+            static bool opened=false;
+            static char source[512]{};
+            static char cloud[512]{};
+            if(!opened) {
+                if(Button("Open music player")) { opened=true; music_player::Init(VM); }
+                return;
+            }
+            const auto state=music_player::GetSnapshot();
+            ImGui::TextWrapped("%s",state->appFolder.empty()?"Resolving music folder...":state->appFolder.c_str());
+            ImGui::TextUnformatted("Local music folder");
+            ImGui::SetNextItemWidth(-1); ImGui::InputText("##music_folder",source,sizeof(source));
+            if(Button("Scan folder")) { music_player::SetDriveMode(false); if(source[0]) music_player::ScanFolders({source}); else music_player::Scan(); }
+            ImGui::TextUnformatted("Google Drive shared link");
+            ImGui::SetNextItemWidth(-1); ImGui::InputText("##music_cloud",cloud,sizeof(cloud));
+            if(Button("Connect Drive")&&cloud[0]) music_player::ConnectDrive(cloud);
+            if(!state->error.empty()) ImGui::TextWrapped("%s",state->error.c_str());
+            if(state->scanning||state->loading) ImGui::TextDisabled("Loading...");
+            if(state->current>=0&&state->current<(int)state->tracks.size()) {
+                ImGui::TextWrapped("%s",state->tracks[state->current].title.c_str());
+                static float position=0.f;
+                if(!ImGui::IsAnyItemActive()) position=state->position;
+                ImGui::SetNextItemWidth(-1); ImGui::SliderFloat("##music_seek",&position,0.f,std::max(0.01f,state->length),"%.0f s");
+                if(ImGui::IsItemDeactivatedAfterEdit()) music_player::Seek(position);
+            }
+            if(Button("Prev")) music_player::Previous();
+            ImGui::SameLine(); if(Button(state->playing?"Pause":"Play")) music_player::Toggle();
+            ImGui::SameLine(); if(Button("Next")) music_player::Next();
+            if(Button("Stop")) music_player::Stop();
+            ImGui::SameLine(); if(Button("Close player")) {music_player::Stop();opened=false;}
+            if(ImGui::BeginChild("##music_tracks",ImVec2(0,S(110)),true)) {
+                ImGuiListClipper clip;clip.Begin((int)state->tracks.size());
+                while(clip.Step()) for(int i=clip.DisplayStart;i<clip.DisplayEnd;++i) {
+                    ImGui::PushID(i); if(ImGui::Selectable(state->tracks[i].title.c_str(),i==state->current)) music_player::Play(i); ImGui::PopID();
+                }
+            }
+            ImGui::EndChild();
+#else
+            ImGui::TextDisabled("Music playback requires Android.");
+#endif
         });
         ControlCard("Rendering", [] {
             Toggle("Stretch Screen", &Config.ExtraMenu.StretchScreen);
