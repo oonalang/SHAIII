@@ -1637,29 +1637,7 @@ void Init_Thread()
 	//BR TAGS
 	patchOffset("libunity.so", 0x5CD8228, "20 00 80 D2 C0 03 5F D6", checkboxStates["BRTAGS"]);
 	
-	//HIGH END PERFORMANCE
-	patchOffset("libunity.so", 0xAFAAEE8, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0x75890C0, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAAEF8, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC1C4, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC338, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC340, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]); 
-	patchOffset("libunity.so", 0xAFAE074, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC128, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB067C, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB09F4, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB33A0, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC08C, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB5744, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0x8839D08, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0x883D084, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB4DF8, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAC73C), (void*)GetFrameRateValue, (void**)&orig_GetFrameRateValue);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAC0A4), (void*)GetUltraFrameRateFinalFPS, (void**)&orig_GetUltraFrameRateFinalFPS);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFABE4C), (void*)hooked_Fpslevel, (void**)&original_Fpslevel);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFABE4C), (void*)hooked_Fpslevel1, (void**)&original_Fpslevel1);
     DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFB0AE4), (void*)hooked_Extremequality, (void**)&original_Extremequality);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAB394), (void*)hooked_SetUltraFrameRateDeviceInfo, (void**)&orig_SetUltraFrameRateDeviceInfo);
 	
 	//PATCHES SHITS 
     Patches.autosnipe = MemoryPatch::createWithHex("libunity.so",0x99E35E0,"20 00 80 D2 C0 03 5F D6"); // public bool get_IsSingleShot()
@@ -1732,7 +1710,6 @@ void Init_Thread()
     HOOK_LIB("libunity.so", "0x53FE7FC", hooked_get_m_PhysSkisMaxSpeed, get_m_PhysSkisMaxSpeed);
     HOOK_LIB("libunity.so", "0x53A5280", hooked_CalcFinalMoveScale, original_CalcFinalMoveScale);
 	
-    // FPS device-info hook already registered above; avoid duplicate hooking.
     
 	
     auto swapBuffers = ((uintptr_t) DobbySymbolResolver(OBFUSCATE("libunity.so"), OBFUSCATE("eglSwapBuffers")));
