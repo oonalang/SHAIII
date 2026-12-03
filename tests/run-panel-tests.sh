@@ -13,7 +13,6 @@ compile "$project_dir/tests/license_runtime_test.cpp" "$project_dir/src/main/jni
 run
 compile "$project_dir/tests/panel_transport_test.cpp" "$project_dir/src/main/jni/Security/PanelTransport.cpp" -lcurl -lssl
 run "$@"
-# Exercise the Android callback while retaining this Cloud host's proxy CA trust.
 compile -D__ANDROID__ -DSHAI_PANEL_HOST_FIXTURE "$project_dir/tests/panel_transport_test.cpp" "$project_dir/src/main/jni/Security/PanelTransport.cpp" -lcurl -lssl
 run "$@"
 "${CXX:-c++}" -std=c++17 -O1 "$project_dir/tests/lease_verify_cli.cpp" -lcrypto -o "$output/verify"

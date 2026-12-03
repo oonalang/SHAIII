@@ -98,7 +98,6 @@ Response FetchPanel(const Request& request) {
     curl_easy_setopt(curl,CURLOPT_SSL_VERIFYPEER,1L);curl_easy_setopt(curl,CURLOPT_SSL_VERIFYHOST,2L);
 #ifdef __ANDROID__
 #ifndef SHAI_PANEL_HOST_FIXTURE
-    // The callback supplies embedded/system roots; never depend on a build-host CA path.
     curl_easy_setopt(curl,CURLOPT_CAINFO,static_cast<const char*>(nullptr));
     curl_easy_setopt(curl,CURLOPT_CAPATH,static_cast<const char*>(nullptr));
 #endif

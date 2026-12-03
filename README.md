@@ -36,15 +36,15 @@ The existing live authentication endpoint already supports this client. The sepa
 - A centered, frosted **SHAI 1.1** login in both orientations, replacing the old full-height purple screen and embedded logo.
 
 - Actual downsampled framebuffer blur, dark translucent tint and rounded glass edges, including an MSAA resolve path.
-- One sidebar with a page title; the duplicate top navigation is no longer rendered.
+- One sidebar and a page title. Related controls sit in two columns of compact cards that stack on narrow screens.
 - Looping library video in the upper sidebar tile, replacing the letter badge.
 - Mini brand mark and a complete vertical **SHAI** label, replacing the palette dots.
 - Compact controls, touch scrolling, canceled-tap protection, horizontal slider gestures, draggable video tile and collapse / restore.
 - Existing Visuals, Movement, Aim, Memory, Skins, Home, About and Build content remains reachable.
 
-The layout adapts Velocity's spacing, accent and compact rail to the project's ImGui / OpenGL ES renderer. Velocity's Windows DirectX renderer is not linked.
+The layout uses the same separation of panel geometry, widget rendering, and touch input found in NPC’s Lite port. SHAI uses its own frosted surfaces, fonts, and icons. [Lite UI source notes](https://github.com/oonalang/NPC/blob/898c42d7a68b7ea49171b0fccfca3191cfef156c/src/main/jni/Assets/LITE_UI_SOURCES.md)
 
-[Main menu](docs/previews/movement.png) · [Small landscape preview](docs/previews/landscape.png) · [Aim](docs/previews/trigger.png) · [Blueprint settings](docs/previews/blueprints.png)
+[Main menu](docs/previews/movement.png) · [Small landscape preview](docs/previews/landscape.png) · [Portrait](docs/previews/portrait.png) · [Aim](docs/previews/trigger.png) · [Blueprint settings](docs/previews/blueprints.png)
 
 ## Remote video, logos and label
 
@@ -92,7 +92,7 @@ On Linux with Mesa EGL / GLES development headers, a JDK JNI header, C++17 and P
 JNI_INCLUDE_DIR="$JAVA_HOME/include" tools/capture-ui.sh /tmp/shaiii-ui
 ```
 
-This renders five menu layouts plus landscape / portrait login, pending and rejected states, and tests all seven sidebar routes, migrated control bindings, slider gestures, scrolling, canceled taps, drag, collapse / restore, pending-login lockout, balanced ImGui stacks, shader execution and multisample framebuffer restoration. For the configured clip, the review run supplied `VIDEO_ATLAS` as a raw 1024×576 RGBA atlas of 132 center-cropped 64×64 frames over 16.466667 seconds. Without that optional fixture, captures show the built-in logo.
+This renders six menu layouts plus landscape / portrait login, pending and rejected states, and tests all seven sidebar routes, migrated control bindings, slider gestures, scrolling, canceled taps, drag, collapse / restore, pending-login lockout, balanced ImGui stacks, shader execution and multisample framebuffer restoration. For the configured clip, the review run supplied `VIDEO_ATLAS` as a raw 1024×576 RGBA atlas of 132 center-cropped 64×64 frames over 16.466667 seconds. Without that optional fixture, captures show the built-in logo.
 
 ## Source notices
 

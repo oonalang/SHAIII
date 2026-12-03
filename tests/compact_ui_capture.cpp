@@ -5,6 +5,7 @@
 #include <cassert>
 #include <filesystem>
 #include <fstream>
+#include <unordered_map>
 #include <vector>
 #include <cstdio>
 JavaVM* VM=nullptr;
@@ -12,6 +13,14 @@ static bool AccessMode=false,AccessPending=false,AccessRemember=false;
 static char AccessKey[129]{};
 static std::string AccessError;
 static int Submissions=0,Pastes=0;
+static std::unordered_map<ImGuiID, ImRect> Items;
+
+void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID id, const ImRect& bounds, const ImGuiLastItemData*) {
+    if (id) Items.insert_or_assign(id, bounds);
+}
+void ImGuiTestEngineHook_ItemInfo(ImGuiContext*, ImGuiID, const char*, ImGuiItemStatusFlags) {}
+void ImGuiTestEngineHook_Log(ImGuiContext*, const char*, ...) {}
+const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*, ImGuiID) { return nullptr; }
 
 static void Background(int width,int height) {
     glViewport(0,0,width,height);glDisable(GL_SCISSOR_TEST);
@@ -32,6 +41,7 @@ static void Save(const std::filesystem::path& path,int width,int height) {
 }
 static void Frame(int width=1280,int height=720) {
     auto& io=ImGui::GetIO();io.DisplaySize=ImVec2(width,height);io.DeltaTime=1.f/60.f;
+    Items.clear();
     ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(width,height);
     clay::Capture(width,height,StudioUI::ContentVisible,false,ImGui::GetTime());
     if(AccessMode) {
@@ -51,49 +61,73 @@ static void Down(ImVec2 at) {Move(at);ImGui::GetIO().AddMouseButtonEvent(0,true)
 static void TouchUp() {ImGui::GetIO().AddMouseButtonEvent(0,false);Frame();Frame();}
 static void Click(ImVec2 at) {Down(at);TouchUp();}
 static ImGuiWindow* Content() {
-    auto* root=ImGui::FindWindowByName("##extreme_panel");assert(root);
+    auto* root=ImGui::FindWindowByName("##shai_panel");assert(root);
     for(auto* window:GImGui->Windows)
-        if(window->ParentWindow==root && std::strstr(window->Name,"##compact_content")) return window;
+        if(window->ParentWindow==root && window->Active && std::strstr(window->Name,"##compact_content")) return window;
     assert(false);return nullptr;
+}
+static ImRect Control(const char* card, const char* label, const char* widget = "##toggle", bool twoColumns = true) {
+    ImGuiID seed = Content()->ID;
+    if (twoColumns) seed = ImHashStr("##control_columns", 0, seed);
+    seed = ImHashStr("##card", 0, ImHashStr(card, 0, seed));
+    const auto labelId = ImHashStr(label, 0, seed);
+    const auto id = widget ? ImHashStr(widget, 0, labelId) : labelId;
+    const auto found = Items.find(id);
+    if (found == Items.end()) std::fprintf(stderr, "Missing control %s / %s\n", card, label);
+    assert(found != Items.end());
+    assert(Content()->InnerClipRect.Overlaps(found->second));
+    return found->second;
 }
 static void InputChecks() {
     StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);Frame();Frame();
     const int pages[]{6,0,1,2,3,5,4};
-    for(int i=0;i<7;++i) {Click(Point(23,39+i*42+18));assert(StudioUI::Page==pages[i]);}
+    for(int i=0;i<7;++i) {Click(Point(22,57+i*39));assert(StudioUI::Page==pages[i]);}
     StudioUI::Page=1;Config.ExtraMenu.NoCrouch=false;Config.ExtraMenu.NoSprintFire=false;Frame();Frame();
-    Click(Point(100,107));assert(Config.ExtraMenu.NoCrouch);
-    Click(Point(500,107));assert(Config.ExtraMenu.NoSprintFire);
+    const auto movement = Control("Movement", "No Crouch");
+    const auto pickup = Control("Pickup", "Fast Pickup");
+    assert(pickup.Min.x > movement.Max.x && std::fabs(pickup.Min.y - movement.Min.y) < 2.f);
+    Click(movement.GetCenter());assert(Config.ExtraMenu.NoCrouch);
+    Click(Control("Movement", "No Sprint Fire Delay").GetCenter());assert(Config.ExtraMenu.NoSprintFire);
     Config.ExtraMenu.NoCrouch=false;
-    auto start=Point(100,107);Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(80)));TouchUp();
-    assert(!Config.ExtraMenu.NoCrouch);
-    auto* content=Content();
-    const float expected=std::min(content->ScrollMax.y,StudioUI::S(80));
-    assert(expected>0 && std::fabs(content->Scroll.y-expected)<1.f);
-    content->Scroll.y=0;content->ScrollTarget.y=FLT_MAX;Frame();Frame();
-    start=Point(100,107);Down(start);custom::touch::Cancel();ImGui::ClearActiveID();TouchUp();
+    auto start=Control("Movement", "No Crouch").GetCenter();
+    Down(start);custom::touch::Cancel();ImGui::ClearActiveID();TouchUp();
     assert(!Config.ExtraMenu.NoCrouch);
     Config.ExtraMenu.PickupRange=1.f;
-    start=Point(510,235);Down(start);Move(ImVec2(start.x+StudioUI::S(210),start.y));TouchUp();
+    auto track=Control("Pickup", "Pickup Range", "##value");
+    start=ImVec2(track.Min.x+track.GetWidth()*.2f,track.GetCenter().y);
+    Down(start);Move(ImVec2(track.Min.x+track.GetWidth()*.83f,start.y));TouchUp();
     assert(Config.ExtraMenu.PickupRange>2.f && Config.ExtraMenu.PickupRange<=3.f);
     const float range=Config.ExtraMenu.PickupRange;
-    start=Point(510,235);Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(70)));TouchUp();
+    start=Control("Pickup", "Pickup Range", "##value").GetCenter();
+    Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(70)));TouchUp();
     assert(Config.ExtraMenu.PickupRange==range);
     StudioUI::Page=2;PhantomTrigger::SetSettings({});Frame();Frame();
-    Click(Point(100,107));assert(PhantomTrigger::GetSettings().enabled);
+    Click(Control("Triggerbot", "Triggerbot").GetCenter());assert(PhantomTrigger::GetSettings().enabled);
     StudioUI::Page=3;Config.ExtraMenu.Hit=false;Frame();Frame();
-    Click(Point(500,285));assert(Config.ExtraMenu.Hit);
+    Click(Control("Hitbox", "Adjustable Hitbox").GetCenter());assert(Config.ExtraMenu.Hit);
+    const bool recoil = Config.ExtraMenu.Recoil;
+    start=Control("Weapon handling", "No recoil").GetCenter();
+    Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(80)));TouchUp();
+    assert(Config.ExtraMenu.Recoil==recoil);
+    const auto* content=Content();
+    const float expected=std::min(content->ScrollMax.y,StudioUI::S(80));
+    assert(expected>0 && std::fabs(content->Scroll.y-expected)<1.f);
     StudioUI::Page=4;Config.ExtraMenu.Blueprints=false;Frame();Frame();
-    Click(Point(100,107));assert(Config.ExtraMenu.Blueprints);
+    Click(Control("Blueprints", "Equippable Blueprints").GetCenter());assert(Config.ExtraMenu.Blueprints);
     const auto before=StudioUI::CompactPosition;
     start=Point(22,16);Down(start);Move(ImVec2(start.x+30,start.y+15));TouchUp();
     assert(StudioUI::CompactPosition.x>before.x+20 && StudioUI::CompactPosition.y>before.y+10);
-    Click(Point(866,16));assert(!StudioUI::ContentVisible);
+    Click(Point(687,16));assert(!StudioUI::ContentVisible);
     Click(ImVec2(640,720-StudioUI::S(18)));assert(StudioUI::ContentVisible);
-    Click(Point(88,478));assert(StudioUI::Page==7);
+    Click(Control("Workspace", "About", nullptr).GetCenter());assert(StudioUI::Page==7);
     StudioUI::Page=4;Frame();Frame();
-    Click(Point(150,478));assert(StudioUI::Page==8);
+    Click(Control("Workspace", "Build", nullptr).GetCenter());assert(StudioUI::Page==8);
     for(int page=0;page<9;++page) {StudioUI::Page=page;Frame();Frame();}
     StudioUI::Page=1;
+    Frame(360,720);Frame(360,720);
+    const auto stackedMovement=Control("Movement", "No Crouch", "##toggle", false);
+    const auto stackedPickup=Control("Pickup", "Fast Pickup", "##toggle", false);
+    assert(std::fabs(stackedPickup.Min.x-stackedMovement.Min.x)<2.f && stackedPickup.Min.y>stackedMovement.Max.y);
     std::puts("Destination UI: seven sidebar routes, feature bindings, drag/collapse/restore, tap cancellation, single-rate touch scrolling and slider gestures passed");
 }
 static void MultisampleCheck() {
@@ -142,7 +176,8 @@ int main(int argc,char** argv) {
     const auto context=eglCreateContext(display,config,EGL_NO_CONTEXT,contextAttributes);
     const EGLint surfaceAttributes[]{EGL_WIDTH,1280,EGL_HEIGHT,720,EGL_NONE};
     const auto surface=eglCreatePbufferSurface(display,config,surfaceAttributes);assert(eglMakeCurrent(display,surface,surface,context));
-    ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.DeltaTime=1.f/60.f;
+    ImGui::CreateContext();GImGui->TestEngineHookItems=true;
+    auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.DeltaTime=1.f/60.f;
     StudioUI::Initialize(io);InitializePreviewState();
     menu[0]=173.f/255.f;menu[1]=192.f/255.f;menu[2]=1;
     Config.ExtraMenu.NoCrouch=Config.ExtraMenu.NoSprintFire=Config.ExtraMenu.NoSlideFatigue=true;
@@ -155,9 +190,9 @@ int main(int argc,char** argv) {
         auto snapshot=std::make_shared<ui_assets::Snapshot>();snapshot->video=image;ui_assets::Publish(snapshot);
     }
     assert(ImGui_ImplOpenGL3_Init("#version 300 es"));
-    const int pages[]{1,3,2,4,1};const char* names[]{"movement","memory","trigger","blueprints","landscape"};
-    for(int i=0;i<5;++i) {
-        const int width=i==4?640:1280,height=i==4?360:720;
+    const int pages[]{1,3,2,4,1,1};const char* names[]{"movement","memory","trigger","blueprints","landscape","portrait"};
+    for(int i=0;i<6;++i) {
+        const int width=i==4?640:i==5?360:1280,height=i==4?360:720;
         StudioUI::Page=pages[i];StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);
         for(int frame=0;frame<(i==0?48:4);++frame) {
             io.DisplaySize=ImVec2(width,height);ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();
@@ -173,5 +208,5 @@ int main(int argc,char** argv) {
     Save(output/"video-later.ppm",1280,720);assert(glGetError()==GL_NO_ERROR);
     AccessChecks(output);InputChecks();MultisampleCheck();
     ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext();eglTerminate(display);
-    std::puts("Destination UI: production controls and frosted shader rendered in five layouts; balanced stacks and GL state passed");
+    std::puts("Destination UI: production controls and frosted shader rendered in six layouts; balanced stacks and GL state passed");
 }

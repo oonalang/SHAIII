@@ -259,7 +259,6 @@ inline void Capture(int width, int height, bool visible, bool moving = false, do
     if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) { sceneValid=false; return; }
     glDisable(GL_SCISSOR_TEST);
     if(samples>0) {
-        // ES3 requires an equal-size, nearest-filter resolve before downsampling MSAA.
         if(resolveWidth!=width || resolveHeight!=height) {
             Allocate(resolveScene,resolveFramebuffer,width,height);
             resolveWidth=width;resolveHeight=height;

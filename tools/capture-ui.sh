@@ -4,7 +4,7 @@ project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 output_dir=${1:-"${TMPDIR:-/tmp}/shaiii-ui"}
 binary=$(mktemp "${TMPDIR:-/tmp}/shaiii-ui.XXXXXX")
 trap 'rm -f "$binary"' EXIT HUP INT TERM
-"${CXX:-c++}" -std=c++17 -O0 -g -DIMGUI_DEFINE_MATH_OPERATORS -DSTUDIO_STANDALONE_PREVIEW -DIMGUI_IMPL_OPENGL_ES3 \
+"${CXX:-c++}" -std=c++17 -O0 -g -DIMGUI_DEFINE_MATH_OPERATORS -DSTUDIO_STANDALONE_PREVIEW -DIMGUI_IMPL_OPENGL_ES3 -DIMGUI_ENABLE_TEST_ENGINE \
     -ffunction-sections -fdata-sections -I"${JNI_INCLUDE_DIR:-/usr/include}" -I"${JNI_INCLUDE_DIR:-/usr/include}/linux" \
     -I"${EGL_INCLUDE_DIR:-/usr/include}" -I"$project_dir/tests/stubs" -I"$project_dir/src/main/jni" -I"$project_dir/src/main/jni/ImGui" \
     "$project_dir/tests/compact_ui_capture.cpp" "$project_dir/src/main/jni/Preview/FeatureStubs.cpp" \

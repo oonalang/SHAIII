@@ -19,13 +19,6 @@ static ImVec2 UsableDisplaySize() {
     const ImVec2 size=ImGui::GetIO().DisplaySize;
     return ImVec2(size.x,std::max(0.f,size.y-std::max(0.f,BottomInset)));
 }
-static bool GridOpen = false;
-static bool ExclusiveDrag = false;
-static int CurrentIcon = 0;
-static const char* PendingSection = nullptr;
-static ImGuiID ScrollOwner = 0;
-static ImVec2 ScrollStart, ScrollLast;
-static bool ScrollDragging = false;
 static float S(float n) { return n * Scale; }
 static ImVec2 V(float x, float y) { return ImVec2(S(x), S(y)); }
 static ImVec2 Add(ImVec2 a, ImVec2 b) { return ImVec2(a.x+b.x, a.y+b.y); }
@@ -38,7 +31,7 @@ static ImU32 Accent(int alpha=255) {
     return ImGui::ColorConvertFloat4ToU32(c);
 }
 static void ResetGestures() {
-    ScrollOwner=0; ScrollDragging=false; ExclusiveDrag=false;
+    custom::touch::gesture = {};
 }
 static void Initialize(ImGuiIO& io) {
     ImFontConfig config;
@@ -50,14 +43,12 @@ static void Initialize(ImGuiIO& io) {
     if(!TitleFont) TitleFont=BodyFont;
     io.FontDefault=BodyFont;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    GridOpen=false;
     ResetGestures();
 }
 struct Theme {
     ImGuiStyle previous;
     explicit Theme(const float* accent) : previous(ImGui::GetStyle()) {
         const ImVec2 display=ImGui::GetIO().DisplaySize;
-        const bool portrait=display.y>display.x;
         Scale=Clamp(std::min(display.x/1000.f,display.y/640.f),.85f,1.35f);
         ImGuiStyle style;
         ImGui::StyleColorsDark(&style);
@@ -172,63 +163,89 @@ static void Icon(ImDrawList* d, ImVec2 p, float size, int kind, ImU32 color) {
         }
     }
 }
-static void EndGrid() {
-    if(GridOpen) { ImGui::EndTable(); GridOpen=false; }
-}
 static int NavIconIdx(int page) {
     return page==0?0:page==1?1:page==2?2:(page==3 || page==5)?3:4;
 }
-static void NextCell(bool fullWidth=false) {
-    if(!GridOpen) {
-        const int columns=!fullWidth && ImGui::GetContentRegionAvail().x>=S(570)?2:1;
-        GridOpen=ImGui::BeginTable("##glass_grid",columns,ImGuiTableFlags_SizingStretchSame);
+template<class First, class Second> static void ControlColumns(First first, Second second) {
+    if (ImGui::GetContentRegionAvail().x < S(490)) {
+        first();
+        second();
+        return;
     }
-    if(GridOpen) ImGui::TableNextColumn();
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, V(5, 0));
+    if (ImGui::BeginTable("##control_columns", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings)) {
+        ImGui::TableNextColumn();
+        first();
+        ImGui::TableNextColumn();
+        second();
+        ImGui::EndTable();
+    }
+    ImGui::PopStyleVar();
 }
-static void Section(const char* title) {
-    EndGrid();
+template<class Render> static void ControlCard(const char* title, Render render) {
     ImGui::PushID(title);
-    const ImVec2 p=ImGui::GetCursorScreenPos();
-    Text(ImGui::GetWindowDrawList(),Add(p,V(6,12)),12,Muted(),title);
-    ImGui::Dummy(V(1,38));
-    if(PendingSection && std::strcmp(PendingSection,title)==0) {
-        ImGui::SetScrollHereY(0); PendingSection=nullptr;
+    auto* draw = ImGui::GetWindowDrawList();
+    ImDrawListSplitter layers;
+    layers.Split(draw, 2);
+    layers.SetCurrentChannel(draw, 1);
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, V(12, 9));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, V(7, 3));
+    const bool visible = ImGui::BeginTable("##card", 1,
+        ImGuiTableFlags_PadOuterX | ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings);
+    if (visible) {
+        ImGui::TableNextColumn();
+        Text(draw, ImGui::GetCursorScreenPos(), 12, Ink(), title, 0, true);
+        ImGui::Dummy(V(1, 17));
+        render();
+        ImGui::EndTable();
     }
+    ImGui::PopStyleVar(2);
+    layers.SetCurrentChannel(draw, 0);
+    if (visible) {
+        const auto lo = ImGui::GetItemRectMin();
+        const auto hi = ImGui::GetItemRectMax();
+        draw->AddRectFilled(lo, hi, IM_COL32(15, 22, 33, 164), S(11));
+        draw->AddRect(lo, hi, IM_COL32(174, 196, 230, 40), S(11));
+    }
+    layers.Merge(draw);
+    ImGui::Dummy(V(0, 3));
     ImGui::PopID();
 }
 static bool Toggle(const char* label,bool* value) {
-    NextCell();ImGui::PushID(label);
+    ImGui::PushID(label);
     const auto p=ImGui::GetCursorScreenPos();
     const float width=ImGui::GetContentRegionAvail().x;
-    const bool pressed=Tap("##toggle",ImVec2(width,S(29)));
+    const bool pressed=Tap("##toggle",ImVec2(width,S(26)));
     if(pressed) *value=!*value;
-    auto* draw=ImGui::GetWindowDrawList();
-    draw->AddRectFilled(Add(p,V(0,8)),Add(p,V(13,21)),*value?Accent():IM_COL32(220,230,255,28),S(3));
-    const float labelSize=S(14);auto* font=BodyFont;
-    draw->PushClipRect(p,ImVec2(p.x+width,p.y+S(29)),true);
-    draw->AddText(font,labelSize,Add(p,V(22,6)),*value?Ink():Muted(),label);
-    draw->PopClipRect();
+    if (ImGui::IsItemVisible()) {
+        auto* draw = ImGui::GetWindowDrawList();
+        const auto boxMin = Add(p, V(0, 6));
+        const auto boxMax = Add(boxMin, V(14, 14));
+        draw->AddRectFilled(boxMin, boxMax, *value ? ImGui::GetColorU32(ImGuiCol_CheckMark) :
+            ImGui::GetColorU32(ImVec4(.71f, .78f, .89f, .1f)), S(3));
+        if (*value) ImGui::RenderCheckMark(draw, Add(boxMin, V(3, 2.5f)),
+            ImGui::GetColorU32(ImVec4(.08f, .12f, .19f, 1.f)), S(8));
+        else draw->AddRect(boxMin, boxMax, ImGui::GetColorU32(ImVec4(.71f, .78f, .89f, .28f)), S(3));
+        draw->PushClipRect(p, Add(p, ImVec2(width, S(26))), true);
+        const auto ink = ImGui::GetColorU32(*value ? Ink() : Muted());
+        Text(draw, Add(p, V(22, 5)), 14, ink, label);
+        draw->PopClipRect();
+    }
     if(ImGui::IsItemHovered() && Description(label)[0]) ImGui::SetTooltip("%s",Description(label));
     ImGui::PopID();return pressed;
 }
-static void Sun(ImDrawList* d,ImVec2 center,float radius,ImU32 color) {
-    d->AddCircleFilled(center,radius*.42f,color,24);
-    for(int i=0;i<8;++i) {
-        const float a=i*3.14159265f/4;
-        d->AddLine(ImVec2(center.x+std::cos(a)*radius*.69f,center.y+std::sin(a)*radius*.69f),
-                   ImVec2(center.x+std::cos(a)*radius,center.y+std::sin(a)*radius),color,S(2));
-    }
-}
 static bool Slider(const char* label,float* value,float low,float high,const char* format="%.1f") {
-    NextCell();ImGui::PushID(label);
+    ImGui::PushID(label);
     const auto p=ImGui::GetCursorScreenPos();const float width=ImGui::GetContentRegionAvail().x;
     Text(ImGui::GetWindowDrawList(),p,13,Muted(),label);
     char number[64];std::snprintf(number,sizeof(number),format,*value);
     const auto measured=BodyFont->CalcTextSizeA(S(13),FLT_MAX,0,number);
     Text(ImGui::GetWindowDrawList(),ImVec2(p.x+width-measured.x,p.y),13,Ink(),number);
     ImGui::SetCursorScreenPos(Add(p,V(0,18)));
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,V(0,0));
-    ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(1,1,1,.08f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,V(0,4));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(0,0,0,0));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered,ImVec4(0,0,0,0));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive,ImVec4(0,0,0,0));
     ImGui::PushStyleColor(ImGuiCol_SliderGrab,ImVec4(0,0,0,0));
     ImGui::PushStyleColor(ImGuiCol_SliderGrabActive,ImVec4(0,0,0,0));
     ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(0,0,0,0));
@@ -241,16 +258,15 @@ static bool Slider(const char* label,float* value,float low,float high,const cha
     }
     const auto lo=ImGui::GetItemRectMin(),hi=ImGui::GetItemRectMax();
     const float y=(lo.y+hi.y)*.5f;
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(lo.x,y-S(1.5f)),ImVec2(hi.x,y+S(1.5f)),IM_COL32(230,240,255,22),S(2));
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(lo.x,y-S(2)),ImVec2(hi.x,y+S(2)),ImGui::GetColorU32(ImVec4(.9f,.94f,1.f,.15f)),S(2));
     const float fraction=high>low?Clamp((*value-low)/(high-low),0,1):0;
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(lo.x,y-S(1.5f)),ImVec2(lo.x+(hi.x-lo.x)*fraction,y+S(1.5f)),Accent(),S(2));
-    ImGui::PopStyleColor(4);ImGui::PopStyleVar();
-    ExclusiveDrag|=ImGui::IsItemActive() && (!custom::touch::Applies() || custom::touch::Horizontal());
+    if (fraction>0) ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(lo.x,y-S(2)),ImVec2(lo.x+(hi.x-lo.x)*fraction,y+S(2)),ImGui::GetColorU32(ImGuiCol_CheckMark),S(2));
+    ImGui::PopStyleColor(6);ImGui::PopStyleVar();
     ImGui::SetCursorScreenPos(p);ImGui::Dummy(ImVec2(width,S(43)));
     ImGui::PopID();return changed;
 }
 template<class Enum> static void Choice(const char* label,Enum& value,const char* const* items,int count) {
-    NextCell();ImGui::PushID(label);
+    ImGui::PushID(label);
     Text(ImGui::GetWindowDrawList(),ImGui::GetCursorScreenPos(),13,Muted(),label);
     ImGui::Dummy(V(0,18));ImGui::SetNextItemWidth(-1);
     int selected=static_cast<int>(value);
@@ -258,7 +274,7 @@ template<class Enum> static void Choice(const char* label,Enum& value,const char
     ImGui::PopID();
 }
 static void Color(const char* label,float* value) {
-    NextCell();ImGui::PushID(label);
+    ImGui::PushID(label);
     ImGui::BeginDisabled(!value);
     float rgb[3]{};
     const bool byteRange=value && (value[0]>1 || value[1]>1 || value[2]>1);
@@ -277,24 +293,4 @@ static void Heading(const char* title,const char* subtitle) {
     ImGui::Dummy(ImVec2(width,titleHeight+subHeight+S(18)));
 }
 
-static void ContentScroll() {
-    auto* window=ImGui::GetCurrentWindow();
-    auto& io=ImGui::GetIO();
-    if(ImGui::IsMouseClicked(0) && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && !ExclusiveDrag) {
-        ScrollOwner=window->ID; ScrollStart=ScrollLast=io.MousePos; ScrollDragging=false;
-    }
-    if(ScrollOwner==window->ID) {
-        if(ExclusiveDrag || GImGui->ActiveId==ImGui::GetWindowScrollbarID(window,ImGuiAxis_Y)) {
-            ScrollOwner=0; ScrollDragging=false;
-        } else if(ImGui::IsMouseDown(0)) {
-            if(std::fabs(io.MousePos.y-ScrollStart.y)>S(8)) ScrollDragging=true;
-            if(ScrollDragging) {
-                ImGui::ClearActiveID();
-                const float scroll=window->ScrollTarget.y<FLT_MAX?window->ScrollTarget.y:window->Scroll.y;
-                ImGui::SetScrollY(window,Clamp(scroll+ScrollLast.y-io.MousePos.y,0,window->ScrollMax.y));
-            }
-            ScrollLast=io.MousePos;
-        } else { ScrollOwner=0; ScrollDragging=false; }
-    }
 }
-} // namespace StudioUI
