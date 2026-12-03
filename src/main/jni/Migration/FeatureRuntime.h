@@ -3,6 +3,7 @@
 #include "../Trigger/NativeProfile.h"
 #include "../Trigger/NativeDriver.h"
 #include "../Trigger/TriggerRuntime.h"
+#include "../System/Hooks/FrameRate.h"
 #include "../System/Hooks/Pickup.h"
 #include "../System/Hooks/SlideFatigue.h"
 #include "../System/Hooks/Hitbox.h"
@@ -42,11 +43,12 @@ inline void Start(std::uintptr_t base) {
                     BlueprintEquipment::Install();
                 }
             }
+            frame_rate::Install(base, install);
             slide_fatigue::Install(base, install);
             pickup::Install(base, install);
             hitbox::Install(base, install);
             const bool triggerReady = PhantomTrigger::InitializeNativeTrigger(base);
-            if (triggerReady && utilitiesReady.load() && slide_fatigue::available.load() &&
+            if (triggerReady && utilitiesReady.load() && frame_rate::available.load() && slide_fatigue::available.load() &&
                 pickup::available.load() && hitbox::available.load() && !hitbox::NeedsProbe()) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
@@ -60,6 +62,7 @@ inline void Start(std::uintptr_t) {}
 inline void Tick(std::uintptr_t base, bool validSession) {
     validSession=validSession && license::Allows(license::Capability::Features);
     const bool previous = authorized.exchange(validSession);
+    frame_rate::Publish(frame_rate::Configured(false, 60.f, false, 240.f));
     noSprintRequested = Config.ExtraMenu.NoSprintFire;
     slide_fatigue::Publish(Config.ExtraMenu.NoSlideFatigue);
     pickup::Publish(Config.ExtraMenu.FastPickup, Config.ExtraMenu.PickupRange);
