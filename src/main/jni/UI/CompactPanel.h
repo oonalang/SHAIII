@@ -21,7 +21,7 @@ static void VerticalBrand(ImDrawList* draw,ImVec2 pos,ImVec2 size,float rail) {
 }
 static void CompactPanel() {
     const auto display=UsableDisplaySize();
-    const ImVec2 size(std::min(S(704),display.x-S(20)),std::min(S(440),display.y-S(20)));
+    const ImVec2 size(std::max(1.f,std::min(S(704)*MenuZoom,display.x-S(20))),std::max(1.f,std::min(S(440)*MenuZoom,display.y-S(20))));
     if(CompactPosition.x<0 || CompactDisplay.x!=display.x || CompactDisplay.y!=display.y) {
         CompactPosition=ImVec2((display.x-size.x)*.5f,(display.y-size.y)*.5f);CompactDisplay=display;
     }
