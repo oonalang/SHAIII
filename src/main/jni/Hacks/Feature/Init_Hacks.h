@@ -367,6 +367,8 @@ struct sConfig {
         bool Vehicles;
         bool Crosshair;
         bool Aimline;
+        int BoxStyle;
+        int HealthPlacement;
     };
     sESPMenu ESPMenu{0};
     
