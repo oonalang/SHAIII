@@ -36,6 +36,7 @@ static std::string AuthError;
 static bool ContentVisible = true;
 static float MenuZoom = 1.f;
 static bool Handcam = false;
+static bool LowOverheadUI = false;
 static const char* Pages[]{"Visuals", "Movement", "Aim", "Memory", "Settings", "Skins", "Home", "About", "Build"};
 static void HomeTab();
 static void AboutTab();
@@ -240,6 +241,8 @@ static void SystemControls() {
         });
         ControlCard("Performance", [] {
             Toggle("Anti FPS drop", &checkboxStates["anti"]);
+            Toggle("Low overhead UI", &LowOverheadUI);
+            ImGui::TextDisabled("Disables live blur to reduce GPU work.");
             const float fps = ImGui::GetIO().Framerate;
             ImGui::Text("%.0f FPS  /  %.2f ms per frame", fps, fps > 0 ? 1000.f / fps : 0.f);
         });
