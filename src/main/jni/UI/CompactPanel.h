@@ -30,10 +30,12 @@ static void CompactPanel() {
         ImGui::SetNextWindowSize(V(70,24));
         ImGui::Begin("##shai_restore",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoMove);
         ImGui::SetCursorPos(ImVec2(0,0));
-        if(Tap("##restore",V(70,24))) ContentVisible=true;
-        Glass(ImGui::GetWindowDrawList(),ImGui::GetWindowPos(),V(70,24),8);
-        const auto labelWidth = BodyFont->CalcTextSizeA(S(11), FLT_MAX, 0, shai::name).x;
-        Text(ImGui::GetWindowDrawList(), Add(ImGui::GetWindowPos(), ImVec2((S(70)-labelWidth)*.5f, S(5))), 11, Ink(), shai::name);
+        if(Tap("##restore",V(70,24))) {ContentVisible=true; Handcam=false;}
+        if(!Handcam) {
+            Glass(ImGui::GetWindowDrawList(),ImGui::GetWindowPos(),V(70,24),8);
+            const auto labelWidth = BodyFont->CalcTextSizeA(S(11), FLT_MAX, 0, shai::name).x;
+            Text(ImGui::GetWindowDrawList(), Add(ImGui::GetWindowPos(), ImVec2((S(70)-labelWidth)*.5f, S(5))), 11, Ink(), shai::name);
+        }
         ImGui::End();return;
     }
     CompactPosition.x=Clamp(CompactPosition.x,0,std::max(0.f,display.x-size.x));
