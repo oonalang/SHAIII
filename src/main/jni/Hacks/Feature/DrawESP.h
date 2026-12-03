@@ -478,6 +478,7 @@ inline void DrawESPBox(Vector2 screenPos, float height, float width) {
 
 void DrawESP(ImDrawList * draw, int sWidth, int sHeight, float density) {
 ApplySpeedhack();
+    if(Config.ESPMenu.ClearDisplay || !draw) return;
     if (Config.ESPMenu.Crosshair && draw && std::isfinite(Config.Aim.size) && Config.Aim.size>0.f) {
         draw->AddCircle(ImVec2(sWidth*.5f,sHeight*.5f),Config.Aim.size,ToColor(Config.sColorsESPOTHERS.PovOTHERS),48,1.5f);
     }
