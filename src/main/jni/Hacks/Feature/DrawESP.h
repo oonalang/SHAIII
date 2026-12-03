@@ -478,6 +478,9 @@ inline void DrawESPBox(Vector2 screenPos, float height, float width) {
 
 void DrawESP(ImDrawList * draw, int sWidth, int sHeight, float density) {
 ApplySpeedhack();
+    if (Config.ESPMenu.Crosshair && draw && std::isfinite(Config.Aim.size) && Config.Aim.size>0.f) {
+        draw->AddCircle(ImVec2(sWidth*.5f,sHeight*.5f),Config.Aim.size,ToColor(Config.sColorsESPOTHERS.PovOTHERS),48,1.5f);
+    }
     if (Config.ESPMenu.Esp) {
 
         auto mainCamera = Camera::get_main(); // CAMERA NG PLAYER WHICH IS AKO / POV KO SYEMPRE.
@@ -503,20 +506,18 @@ ApplySpeedhack();
             totalEnemies = 0;
 
             auto EnemyPawns = *(List<uintptr_t> **)(get_MatchGame + Class_BaseGame__EnemyPawns);
-            if (!EnemyPawns || EnemyPawns->getSize() == 0) return; // Exit early if no enemy pawns.
-
-            for (int i = 0; i < EnemyPawns->getSize(); i++) {
-                auto Pawn = EnemyPawns->getItems()[i];
+            if (!EnemyPawns) return;
+            const int count=EnemyPawns->getSize();
+            auto* items=EnemyPawns->getItems();
+            if(!items || count<=0 || count>512) return;
+            for (int i = 0; i < count; ++i) {
+                auto Pawn = items[i];
                 if (!Pawn) continue; // Skip invalid pawn entries.
 
                 auto m_PlayerInfo = *(uintptr_t *)(Pawn + Class_Pawn__m_PlayerInfo);
                 if (!m_PlayerInfo) continue; // Skip if player info is missing.
 
-                auto m_AttackableInfo = *(uintptr_t *)(m_PlayerInfo + Class_AttackableTarget__m_AttackableInfo);
 
-                // Directly fetch health values.
-                int CurHP = (int)*(float *)(m_AttackableInfo + Class_AttackableTarget__m_Health);
-                int MaxHP = (int)*(float *)(m_AttackableInfo + Class_AttackableTarget__m_MaxHealth);
 
                 auto m_HeadBone = *(Transform **)(Pawn + Class_Pawn__m_HeadBone);
                 auto m_Mesh = *(Transform **)(Pawn + Class_Pawn__m_Mesh);
@@ -530,10 +531,12 @@ ApplySpeedhack();
                     totalEnemies++;
                 }
 
-                auto HeadSc = WorldToScreenPoint(m_HeadBone->get_position());
+                const auto headPos=m_HeadBone->get_position();
+                const float Distance=Vector3::Distance(MyPos,headPos);
+                if(!std::isfinite(Distance)||Distance>500.f) continue;
+                auto HeadSc = WorldToScreenPoint(headPos);
                 auto RootSc = WorldToScreenPoint(m_Mesh->get_position());
-
-                float Distance = Vector3::Distance(MyPos, m_HeadBone->get_position());
+                if(!std::isfinite(HeadSc.x)||!std::isfinite(HeadSc.y)||!std::isfinite(RootSc.x)||!std::isfinite(RootSc.y)) continue;
                 if (Distance > 500 || HeadSc.z <= 0 || RootSc.z <= 0) continue; // Skip out-of-range or invalid entities.
 
 
@@ -589,38 +592,6 @@ ApplySpeedhack();
                             }
                         }
 
-                        if (Config.ESPMenu.Crosshair | Config.Aim.By == EAim::Crosshair) {
-                            if (Config.ESPMenu.CrosshairType == CrosshairTarget::Circle) {
-                                ImVec2 center(get_width() / 2, get_height() / 2);
-                                float radius = Config.Aim.size;
-                                ImU32 color = ToColor(Config.sColorsESPOTHERS.PovOTHERS);
-                                bool isAlive = * (bool *)((uintptr_t)Pawn + Pawn_m_IsAlive);
-                                if (isAlive) {
-                                    draw->AddCircle(center, radius, color, 60, 1.5f);
-                                }
-                            }
-                            if (Config.ESPMenu.CrosshairType == CrosshairTarget::Plus) {
-                                ImVec2 center(get_width() / 2, get_height() / 2);
-                                float radius = Config.Aim.size;
-                                ImU32 color = ToColor(Config.sColorsESPOTHERS.PovOTHERS);
-                                bool isAlive = * (bool *)((uintptr_t)Pawn + Pawn_m_IsAlive);
-                                if (isAlive) {
-                                    draw->AddLine(ImVec2(center.x - radius, center.y), ImVec2(center.x + radius, center.y), color, 1.5f);
-                                    draw->AddLine(ImVec2(center.x, center.y - radius), ImVec2(center.x, center.y + radius), color, 1.5f);
-                                }
-                            }
-                            if (Config.ESPMenu.CrosshairType == CrosshairTarget::Ekis) {
-                                ImVec2 center(get_width() / 2, get_height() / 2);
-                                float radius = Config.Aim.size;
-                                ImU32 color = ToColor(Config.sColorsESPOTHERS.PovOTHERS);
-                                bool isAlive = * (bool *)((uintptr_t)Pawn + Pawn_m_IsAlive);
-                                if (isAlive) {
-                                    draw->AddLine(ImVec2(center.x - radius, center.y - radius), ImVec2(center.x + radius, center.y + radius), color, 1.5f);
-                                    draw->AddLine(ImVec2(center.x + radius, center.y - radius), ImVec2(center.x - radius, center.y + radius), color, 1.5f);
-                                }
-
-                            }
-                        }
 
 if (Config.ESPMenu.Box) {
     // Get head and root screen positions from existing code
@@ -642,7 +613,17 @@ if (Config.ESPMenu.Box) {
             : ToColor(Config.sColorsESPPLAYER.BoxPLAYER);
 
         // Draw box
-        draw->AddRect(topLeft, bottomRight, boxColor, 0, 0, 2.0f);
+        if(Config.ESPMenu.BoxStyle==1) {
+            draw->AddRectFilled(topLeft,bottomRight,(boxColor&0x00ffffffu)|0x28000000u);
+            draw->AddRect(topLeft,bottomRight,boxColor,0,0,1.5f);
+        } else if(Config.ESPMenu.BoxStyle==2) {
+            const float x=boxWidth*.24f,y=boxHeight*.24f;
+            for(int a=0;a<2;++a) for(int b=0;b<2;++b) {
+                ImVec2 p(a?bottomRight.x:topLeft.x,b?bottomRight.y:topLeft.y);
+                draw->AddLine(p,ImVec2(p.x+(a?-x:x),p.y),boxColor,1.5f);
+                draw->AddLine(p,ImVec2(p.x,p.y+(b?-y:y)),boxColor,1.5f);
+            }
+        } else draw->AddRect(topLeft,bottomRight,boxColor,0,0,2.f);
     }
 }
 
@@ -650,27 +631,22 @@ if (Config.ESPMenu.Box) {
                         if (Config.ESPMenu.Health) {
                             auto m_AttackableInfo = * (uintptr_t *)(Pawn + Class_AttackableTarget__m_AttackableInfo);
                             if (m_AttackableInfo) {
-                                int CurHP = (int) * (float *)(m_AttackableInfo + Class_AttackableTarget__m_Health);
-                                int MaxHP = (int) * (float *)(m_AttackableInfo + Class_AttackableTarget__m_MaxHealth);
-
-                                long HPColor = IM_COL32(std::min(((510 * (MaxHP - CurHP)) / MaxHP), 255), std::min(((510 * CurHP) / MaxHP), 255), 0, 155);
-
-                                float boxWidth = density / 1.6f;
-                                boxWidth -= std::min(((boxWidth / 2) / 00.0f) * Distance,
-                                                     boxWidth / 2);
-                                float boxHeight = boxWidth * 0.07f;
-
-                                ImVec2 vStart = {HeadSc.x - (boxWidth / 2),
-                                                 sHeight - HeadSc.y - (boxHeight * 2.1f)
-                                                };
-
-                                ImVec2 vEndFilled = {vStart.x + (CurHP * boxWidth / MaxHP),
-                                                     vStart.y + boxHeight
-                                                    };
-                                ImVec2 vEndRect = {vStart.x + boxWidth, vStart.y + boxHeight};
-
-                                draw->AddRectFilled(vStart, vEndFilled, HPColor);
-                                draw->AddRect(vStart, vEndRect, IM_COL32(0, 0, 0, 155));
+                                const float hp=*(float*)(m_AttackableInfo+Class_AttackableTarget__m_Health);
+                                const float maxHp=*(float*)(m_AttackableInfo+Class_AttackableTarget__m_MaxHealth);
+                                if(std::isfinite(hp)&&std::isfinite(maxHp)&&maxHp>0.f) {
+                                    const float ratio=ImClamp(hp/maxHp,0.f,1.f);
+                                    const ImU32 hpColor=IM_COL32((int)(255*(1-ratio)),(int)(255*ratio),0,210);
+                                    const float height=fabsf(RootSc.y-HeadSc.y),width=height*.65f;
+                                    if(Config.ESPMenu.HealthPlacement==1) {
+                                        const float x=HeadSc.x-width*.5f-6.f,y=sHeight-HeadSc.y;
+                                        draw->AddRectFilled(ImVec2(x,y),ImVec2(x+4,y+height),IM_COL32(0,0,0,150));
+                                        draw->AddRectFilled(ImVec2(x,y+height*(1-ratio)),ImVec2(x+4,y+height),hpColor);
+                                    } else {
+                                        const float x=HeadSc.x-width*.5f,y=sHeight-HeadSc.y-8.f;
+                                        draw->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+4),IM_COL32(0,0,0,150));
+                                        draw->AddRectFilled(ImVec2(x,y),ImVec2(x+width*ratio,y+4),hpColor);
+                                    }
+                                }
                             }
                         }
 
