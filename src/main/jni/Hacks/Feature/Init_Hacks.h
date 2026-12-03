@@ -369,6 +369,7 @@ struct sConfig {
         bool Aimline;
         int BoxStyle;
         int HealthPlacement;
+        bool ClearDisplay;
     };
     sESPMenu ESPMenu{0};
     
