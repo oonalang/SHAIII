@@ -65,6 +65,7 @@ FILE_LIST += $(wildcard $(LOCAL_PATH)/Migration/*.cpp)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/Security/*.cpp)
 FILE_LIST += $(LOCAL_PATH)/UI/UiAssets.cpp
 FILE_LIST += $(LOCAL_PATH)/System/Hooks/Hitbox.cpp
+FILE_LIST += $(LOCAL_PATH)/System/Audio/DriveMusic.cpp
 
 LOCAL_SRC_FILES := $(FILE_LIST:$(LOCAL_PATH)/%=%) \
     Substrate/hde64.c \
