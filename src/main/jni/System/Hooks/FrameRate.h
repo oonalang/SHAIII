@@ -26,6 +26,7 @@ inline Options Configured(bool custom,float regular,bool ultra,float high) {
 }
 inline std::atomic<std::uint32_t> settings{1u|(60u<<3)|(240u<<12)};
 inline std::atomic<bool> available{false};
+inline std::atomic<bool> partialFailure{false};
 inline void Publish(Options value) {
     value=Normalize(value.unlock,value.custom,value.regular,value.ultra,value.high);
     settings.store((value.unlock?1u:0u)|(value.custom?2u:0u)|(value.ultra?4u:0u)|(std::uint32_t(value.regular)<<3)|(std::uint32_t(value.high)<<12));
@@ -105,11 +106,11 @@ inline bool Executable(std::uintptr_t address,std::size_t size) {
 }
 template<class Hook> inline bool Install(std::uintptr_t base,Hook hook) {
     if(available) return true;
-    if(!base) return false;
+    if(!base||partialFailure.load()) return false;
     for(const auto& target:profile) if(!Executable(base+target.rva,target.bytes.size())||!Matches(target,reinterpret_cast<const unsigned char*>(base+target.rva),target.bytes.size())) return false;
     void* replacements[]{reinterpret_cast<void*>(Supported),reinterpret_cast<void*>(Device),reinterpret_cast<void*>(Maximum),reinterpret_cast<void*>(Ultra),reinterpret_cast<void*>(Value),reinterpret_cast<void*>(Info)};
     void** originals[]{reinterpret_cast<void**>(&originalSupported),reinterpret_cast<void**>(&originalDevice),reinterpret_cast<void**>(&originalMaximum),reinterpret_cast<void**>(&originalUltra),reinterpret_cast<void**>(&originalValue),reinterpret_cast<void**>(&originalInfo)};
-    for(unsigned i=0;i<profile.size();++i) {hook(reinterpret_cast<void*>(base+profile[i].rva),replacements[i],originals[i]);if(!*originals[i]) return false;}
+    for(unsigned i=0;i<profile.size();++i) {hook(reinterpret_cast<void*>(base+profile[i].rva),replacements[i],originals[i]);if(!*originals[i]) {partialFailure=true;return false;}}
     available=true;return true;
 }
 #endif
