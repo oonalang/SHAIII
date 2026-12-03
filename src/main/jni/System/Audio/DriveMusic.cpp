@@ -14,10 +14,12 @@
 #include <curl/curl.h>
 #endif
 
-namespace drive_music {
 #ifdef __ANDROID__
-extern "C" const unsigned char drive_ca_start[],drive_ca_end[];
+#include "../../UI/UiAssetCa.h"
 #endif
+
+namespace drive_music {
+
 namespace {
 std::string Lower(std::string value) {for(char& c:value) if(c>='A'&&c<='Z') c+=32;return value;}
 int Hex(char c) {return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:-1;}
@@ -265,7 +267,7 @@ bool Client::Configure(const std::string& directory) {
     root_=directory;
 #ifdef __ANDROID__
     certificate_=root_+"/roots.pem";
-    if(!Write(certificate_,std::string(reinterpret_cast<const char*>(drive_ca_start),drive_ca_end-drive_ca_start))) {root_.clear();return false;}
+    if(!Write(certificate_,std::string(uiAssetCa,sizeof(uiAssetCa)-1))) {root_.clear();return false;}
 #elif defined(DRIVE_HTTP_TEST) && defined(DRIVE_TEST_CA_FILE)
     certificate_=DRIVE_TEST_CA_FILE;
 #endif
