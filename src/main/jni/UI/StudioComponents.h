@@ -185,7 +185,7 @@ template<class First, class Second> static void ControlColumns(First first, Seco
 template<class Render> static void ControlCard(const char* title, Render render) {
     ImGui::PushID(title);
     auto* draw = ImGui::GetWindowDrawList();
-    ImDrawListSplitter layers;
+    static ImDrawListSplitter layers;
     layers.Split(draw, 2);
     layers.SetCurrentChannel(draw, 1);
     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, V(12, 9));
