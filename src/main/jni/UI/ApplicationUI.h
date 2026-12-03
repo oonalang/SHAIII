@@ -195,7 +195,6 @@ static void SystemControls() {
         });
         ControlCard("Performance", [] {
             Toggle("Anti FPS drop", &checkboxStates["anti"]);
-            Toggle("Maximum frame rate", &checkboxStates["FRAMERATE"]);
             const float fps = ImGui::GetIO().Framerate;
             ImGui::Text("%.0f FPS  /  %.2f ms per frame", fps, fps > 0 ? 1000.f / fps : 0.f);
         });
