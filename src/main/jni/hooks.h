@@ -1,4 +1,7 @@
 #pragma once
+#include "BlueprintTierFilter.h"
+#include "Security/Access.h"
+#include <cstring>
 
 namespace StretchScreen {
 
@@ -53,12 +56,16 @@ inline void Apply(float width, float height)
 } // namespace StretchScreen
 bool (*orig_IsUnlocked)(void *instance);
 bool IsUnlocked(void *instance) {
-    if (instance != NULL) {
-        if (Config.ExtraMenu.Blueprints) {
-            return true;
+    if (instance && Config.ExtraMenu.Blueprints && license::Allows(license::Capability::Features)) {
+        if (BlueprintTierFilter::GetMask()==0) return true;
+        const auto* bytes=static_cast<const unsigned char*>(instance);
+        if (Tools::IsPtrValid(instance) && Tools::IsPtrValid(const_cast<unsigned char*>(bytes+0x24))) {
+            uint32_t base=0,id=0;
+            std::memcpy(&base,bytes+0x20,4);std::memcpy(&id,bytes+0x24,4);
+            if (base && id && base!=id && BlueprintTierFilter::Allows(id)) return true;
         }
     }
-    return orig_IsUnlocked(instance);
+    return orig_IsUnlocked ? orig_IsUnlocked(instance) : false;
 }
 
 float ( *orig_GetAssitAimSpeed)(void * instance, Vector3 assistCentorPos, float assistDis, float dis, float angle, bool isPVE, bool gamepadInput);

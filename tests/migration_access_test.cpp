@@ -1,0 +1,45 @@
+#define STUDIO_STANDALONE_PREVIEW
+#include <cassert>
+#include <cstdio>
+#include <cstdint>
+#include <map>
+#include <string>
+struct Vector2 {float x,y;};
+#include "../src/main/jni/Hacks/Feature/Init_Hacks.h"
+#include "../src/main/jni/Migration/FeatureRuntime.h"
+static int calls=0;
+static void* seenInstance=nullptr;
+static const void* seenMetadata=nullptr;
+static float Original(void* instance,const void* metadata) {
+    ++calls;seenInstance=instance;seenMetadata=metadata;return .375f;
+}
+int main() {
+    int player=0,metadata=0;
+    migration::originalSprintDelay=Original;
+    migration::noSprintRequested=true;migration::authorized=false;
+    assert(migration::SprintDelay(&player,&metadata)==.375f);
+    assert(calls==1 && seenInstance==&player && seenMetadata==&metadata);
+    assert(!license::Allows(license::Capability::Features));
+    migration::authorized=true;
+    assert(migration::SprintDelay(&player,&metadata)<.0001f && calls==1);
+    assert(license::Allows(license::Capability::Features));
+    assert(!license::Allows(static_cast<license::Capability>(0)));
+    assert(!license::Allows(static_cast<license::Capability>(8)));
+    migration::noSprintRequested=false;
+    assert(migration::SprintDelay(&player,&metadata)==.375f && calls==2);
+    migration::noSprintRequested=true;
+    assert(migration::SprintDelay(nullptr,&metadata)==.375f && seenInstance==nullptr);
+    Config.ExtraMenu.NoSprintFire=true;Config.ExtraMenu.NoSlideFatigue=true;
+    Config.ExtraMenu.FastPickup=true;Config.ExtraMenu.PickupRange=2.4f;
+    Config.ExtraMenu.Hit=true;Config.ExtraMenu.HitboxScale=3.2f;
+    migration::Tick(0,true);
+    assert(migration::noSprintRequested && slide_fatigue::enabled);
+    assert(pickup::Read().fast && std::fabs(pickup::Read().range-2.4f)<.001f);
+    assert(hitbox::Read().enabled && std::fabs(hitbox::Read().scale-3.2f)<.001f);
+    migration::Tick(0,false);
+    assert(!license::Allows(license::Capability::Features));
+    assert(migration::SprintDelay(&player,&metadata)==.375f);
+    assert(seenInstance==&player && seenMetadata==&metadata);
+    assert(license::BootMillis()>0);
+    std::puts("SHAIII access bridge: authorization/expiry, sprint-delay passthrough, metadata forwarding and migrated settings publication passed");
+}

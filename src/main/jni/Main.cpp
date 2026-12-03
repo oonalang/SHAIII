@@ -20,8 +20,8 @@
 
 #include "LycnProc/AntiCrack.h"
 #include "CROWEXE/antiprocobf.hpp"
-#include "includes/AntiCrackEngine.h"
-#include "includes/AntiTamper.h"
+#include "Includes/AntiCrackEngine.h"
+#include "Includes/AntiTamper.h"
 #include "configs.h"
 #include "saved.h"
 #include "Hacks/Hacks.h"
@@ -1462,7 +1462,7 @@ struct sRegion
 
 };
 
-float menu[4] = {0.08f, 0.55f, 1.0f, 1.0f};
+float menu[4] = {173.f/255.f, 192.f/255.f, 1.f, 1.f};
 
 JavaVM *VM;
 std::string md5(std::string s);
@@ -1480,6 +1480,9 @@ static float speed_min = 0.5f;
     static float speed_max = 3.0f;
 #include "Hacks/Feature/SkinHaxSystem.h"
 
+#include "BlueprintEquipment.h"
+#include "Migration/FeatureRuntime.h"
+#include "Trigger/TriggerOverlay.h"
 #include "UI/ApplicationUI.h"
 
 EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface);
@@ -1499,6 +1502,7 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
 
     memset(&Config, 0, sizeof(sConfig));
     Config.ExtraMenu.StretchAspect = 2.0f;
+    Config.ExtraMenu.PickupRange = Config.ExtraMenu.HitboxScale = 1.f;
 
     Config.sColorsESPPLAYER.LinePLAYER = CREATE_COLOR(255, 0, 0, 255);
     Config.sColorsESPPLAYER.BoxPLAYER = CREATE_COLOR(255, 0, 0, 255);
@@ -1524,6 +1528,7 @@ io->DisplaySize = ImVec2(screenWidth, screenHeight);
 
 
 auto Input_get_touchCount = (int (*)())(Class_Input__get_touchCount);
+io->AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
 if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosition && Input_get_touchCount() > 0) {
     auto Input_GetTouch = (Touch(*)(uintptr_t, int))(Class_Input__GetTouch);
     auto Input_get_mousePosition = (Vector3(*)(uintptr_t))(Class_Input__get_mousePosition);
@@ -1541,8 +1546,13 @@ if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosit
         case TouchPhase::Moved:
             io->MousePos = mappedPos;
             break;
-        case TouchPhase::Ended:
         case TouchPhase::Canceled:
+            custom::touch::Cancel();
+            ImGui::ClearActiveID();
+            io->MouseDown[0] = false;
+            Config.ImGuiMenu.clearMousePos = true;
+            break;
+        case TouchPhase::Ended:
             io->MouseDown[0] = false;
             Config.ImGuiMenu.clearMousePos = true;
             break;
@@ -1557,13 +1567,18 @@ if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosit
 ImGui_ImplOpenGL3_NewFrame();
 ImGui_ImplAndroid_NewFrame(static_cast<int>(screenWidth), static_cast<int>(screenHeight));
 ImGui::NewFrame();
+clay::Capture(static_cast<int>(screenWidth),static_cast<int>(screenHeight),StudioUI::ContentVisible);
+ui_assets::Poll(VM,StudioUI::ContentVisible);
 
 StretchScreen::Apply(screenWidth, screenHeight);
 
 ImDrawList* draw = ImGui::GetBackgroundDrawList();
 DrawESP(draw, screenWidth, screenHeight, get_density());
+if(isLogin && bValid && g_Auth==g_Token)
+    PhantomTrigger::DrawTriggerDot(draw,screenWidth,screenHeight);
 AimBot_Func();
-StudioUI::Draw(); 
+StudioUI::Draw();
+migration::Tick(m_unity,isLogin && bValid && g_Auth==g_Token);
 
 ImGui::Render();
       if (HIDEESP && old_eglSwapBuffers != nullptr) {
@@ -1682,7 +1697,7 @@ void Init_Thread()
     HOOK_LIB("libunity.so", "0x5AB27E8", get_MaxVelocityForwardSpeedUp, orig_get_MaxVelocityForwardSpeedUp);
     HOOK_LIB("libunity.so", "0x6AE9A70", getAdvanceUAV, orig_AdvanceUAV);
     HOOK_LIB("libunity.so", "0xD535A6C", GetScaleRecoil, orig_GetScaleRecoil);
-    HOOK_LIB("libunity.so", "0xC2BE0C8", SingleLineCheckPhysics, orig_SingleLineCheckPhysics);
+
     HOOK_LIB("libunity.so", "0x54760F0", get_EquipTime, orig_get_EquipTime);
     HOOK_LIB("libunity.so", "0x5474160", get_AimingTime, orig_get_AimingTime);
     HOOK_LIB("libunity.so", "0x66BD7F0", GetAssitAimSpeed, orig_GetAssitAimSpeed);

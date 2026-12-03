@@ -396,6 +396,8 @@ struct sConfig {
     sColorsESPOTHERS sColorsESPOTHERS{0};
     
     struct sExtraMenu {
+    bool NoCrouch=false, NoSprintFire=false, NoSlideFatigue=false, FastPickup=false;
+    float PickupRange=1.f, HitboxScale=1.f;
     bool Speedhack = false;
     float SpeedhackValue = 1.0f;
     bool StretchScreen = false;

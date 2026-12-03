@@ -80,11 +80,12 @@ Java_com_android_support_ImGuiView_nativeFrame(JNIEnv*, jclass, jint width, jint
     }
     ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
-    StudioUI::Draw(); // The very same menu, fonts, custom drawing and widgets as Main.cpp.
-    ImGui::Render();
     glViewport(0, 0, width, height);
     glClearColor(.065f, .08f, .09f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT);
+    clay::Capture(width,height,StudioUI::ContentVisible);
+    StudioUI::Draw(); // The very same menu, fonts, custom drawing and widgets as Main.cpp.
+    ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     return io.WantTextInput ? JNI_TRUE : JNI_FALSE;
 }

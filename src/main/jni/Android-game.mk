@@ -34,9 +34,9 @@ LOCAL_EXPORT_C_INCLUDES := $(LOCAL_PATH)/foxcheats $(LOCAL_PATH)/foxcheats/inclu
 include $(PREBUILT_STATIC_LIBRARY)
 
 include $(CLEAR_VARS)
-LOCAL_MODULE := libgspace1
+LOCAL_MODULE := whitecrowns
 LOCAL_CFLAGS := -Wno-error=format-security -fvisibility=hidden -ffunction-sections -fdata-sections -w
-LOCAL_CPPFLAGS := -std=c++17 -DIMGUI_IMPL_OPENGL_ES3 -Wno-error=format-security -fvisibility=hidden \
+LOCAL_CPPFLAGS := -std=c++17 -DIMGUI_DEFINE_MATH_OPERATORS -DIMGUI_IMPL_OPENGL_ES3 -Wno-error=format-security -fvisibility=hidden \
     -ffunction-sections -fdata-sections -w -Wno-error=c++11-narrowing \
     -fms-extensions -fno-rtti -fpermissive
 LOCAL_CPP_FEATURES := exceptions
@@ -59,7 +59,11 @@ FILE_LIST := $(wildcard $(LOCAL_PATH)/ImGui/*.c*)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/IL2CppSDKGenerator/IL2Cpp/*.c*)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/IL2CppSDKGenerator/KittyMemory/*.c*)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/libzip/*.c)
-FILE_LIST += $(wildcard $(LOCAL_PATH)/*.c*)
+FILE_LIST += $(filter-out %.bak,$(wildcard $(LOCAL_PATH)/*.c*))
+FILE_LIST += $(wildcard $(LOCAL_PATH)/Trigger/*.cpp)
+FILE_LIST += $(wildcard $(LOCAL_PATH)/Migration/*.cpp)
+FILE_LIST += $(LOCAL_PATH)/UI/UiAssets.cpp
+FILE_LIST += $(LOCAL_PATH)/System/Hooks/Hitbox.cpp
 
 LOCAL_SRC_FILES := $(FILE_LIST:$(LOCAL_PATH)/%=%) \
     Substrate/hde64.c \

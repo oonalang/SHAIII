@@ -1,5 +1,8 @@
 #pragma once
 #include "StudioComponents.h"
+#include "../Trigger/TriggerRuntime.h"
+#include "../Migration/FeatureRuntime.h"
+#include "../BlueprintTierFilter.h"
 #include <string>
 #include <fstream>
 #include <cstdio>
@@ -32,7 +35,7 @@ static float NavigationProgress=0;
 static ImVec2 MainPanelPos(0,0);
 static ImVec2 MainPanelSize(0,0);
 static bool  RadialExpanded=false;
-static bool  ContentVisible=false;
+static bool  ContentVisible=true;
 static float RadialAnim=0.f;
 static float ContentAnim=0.f;
 static inline float Ease(float t){ return t*t*(3.f-2.f*t); }
@@ -100,6 +103,17 @@ static void Visuals() {
     }
 }
 static void Movement() {
+    Section("MOVEMENT");
+    Toggle("No Crouch",&Config.ExtraMenu.NoCrouch);
+    Toggle("No Sprint Fire Delay",&Config.ExtraMenu.NoSprintFire);
+    ImGui::BeginDisabled(!slide_fatigue::available.load());
+    Toggle("No Slide Fatigue",&Config.ExtraMenu.NoSlideFatigue);
+    ImGui::EndDisabled();
+    Section("PICKUP");
+    ImGui::BeginDisabled(!pickup::available.load());
+    Toggle("Fast Pickup",&Config.ExtraMenu.FastPickup);
+    Slider("Pickup Range",&Config.ExtraMenu.PickupRange,1.f,3.f,"%.2fx");
+    ImGui::EndDisabled();
     Section("SNOWBOARD");
     if(Toggle("Snowboard boost",&SnowB)) SnowBshow=SnowB;
     if(SnowBshow) Slider("Boost",&SnowBsize,0,100);
@@ -116,6 +130,15 @@ if (showSpeedHackSlider)
     if(isJumpAdjustmentEnabled) Slider("Jump multiplier",&jumpHeightMultiplier,.5f,5,"%.1fx");
 }
 static void AimControls() {
+    Section("TRIGGERBOT");
+    auto settings=PhantomTrigger::GetSettings();
+    Toggle("Triggerbot",&settings.enabled);
+    static const char* modes[]{"Both","ADS Only"};
+    int mode=settings.mode==PhantomTrigger::Mode::ADSOnly?1:0;
+    Choice("Triggerbot Mode",mode,modes,2);
+    settings.mode=mode?PhantomTrigger::Mode::ADSOnly:PhantomTrigger::Mode::Both;
+    Toggle("Dot Crosshair",&settings.showDot);
+    PhantomTrigger::SetSettings(settings);
     Section("ASSISTANCE");
     if(Toggle("Aimlock",&Config.Aim.AimAssist)) Config.Aim.showAimAssistSlider=Config.Aim.AimAssist;
     Slider("Smoothness",&Config.Aim.AimAssistSize,0,100,"%.0f");
@@ -145,7 +168,8 @@ static void MemoryControls() {
     Toggle("No overheat",&Config.ExtraMenu.Rpd);
     Toggle("Long range",&Config.ExtraMenu.Range);
     Toggle("Instant shot",&Config.ExtraMenu.AutoSnipe);
-    Toggle("Big hitbox",&Config.ExtraMenu.Hit);
+    Toggle("Adjustable Hitbox",&Config.ExtraMenu.Hit);
+    if(Config.ExtraMenu.Hit) Slider("Hitbox Size",&Config.ExtraMenu.HitboxScale,1.f,5.f,"%.2fx");
     Toggle("HIDE RECORD",&HIDEESP);
     Toggle("Quick firing",&Config.ExtraMenu.Auto);
     Section("MOVEMENT AND ITEMS");
@@ -154,21 +178,34 @@ static void MemoryControls() {
     Toggle("No parachute",&Config.ExtraMenu.Parachute);
     Toggle("Sky diving speed",&Config.ExtraMenu.Diving);
     Toggle("Two Gulag tickets",&Config.ExtraMenu.TestGulag);
-    Toggle("Magnet loot",&Config.ExtraMenu.MagnetLoot);
-    Toggle("Fast loot",&Config.ExtraMenu.FastLoot);
+
     Toggle("Jet boost + jump",&Config.ExtraMenu.JetJ);
 }
 static void SystemControls() {
+    Section("BLUEPRINTS");
+    Toggle("Equippable Blueprints",&Config.ExtraMenu.Blueprints);
+    Section("BLUEPRINT TIERS");
+    bool all=BlueprintTierFilter::GetMask()==0;
+    if(Toggle("All blueprints",&all)) BlueprintTierFilter::SetMask(all?0:BlueprintTierFilter::All);
+    const char* tierNames[]{"Mythic","Legendary","Epic","Common"};
+    const std::uint32_t tierBits[]{BlueprintTierFilter::Mythic,BlueprintTierFilter::Legendary,BlueprintTierFilter::Epic,BlueprintTierFilter::Common};
+    for(int i=0;i<4;++i) {
+        bool selected=BlueprintTierFilter::HasSelection(tierBits[i]);
+        if(Toggle(tierNames[i],&selected)) BlueprintTierFilter::Toggle(tierBits[i]);
+    }
     Section("PERFORMANCE");
-    Toggle("Blueprints",&Config.ExtraMenu.Blueprints);
     Toggle("Anti FPS drop",&checkboxStates["anti"]);
     Toggle("Maximum frame rate",&checkboxStates["FRAMERATE"]);
-    ImGui::TextWrapped("360 FPS request: ALWAYS ACTIVE. Actual FPS depends on game support, display refresh rate, and device performance.");
+    EndGrid();
+    ImGui::TextWrapped("Frame rate depends on the game, display and device performance.");
 
     Section("WORKSPACE");
     Toggle("Show floating control",&showFloatingIcon);
     Color("Interface accent",menu);
 
+    EndGrid();
+    if(Button("About")) Page=7;
+    ImGui::SameLine();if(Button("Build")) Page=8;
     Section("RENDERING");
 
     Toggle("Stretch Screen",&Config.ExtraMenu.StretchScreen);
@@ -188,7 +225,7 @@ if (Config.ExtraMenu.StretchScreen)
                 fps>0?1000.0f/fps:0);
 
     ImGui::TextWrapped(
-        "The home bar always stays available. Swipe up or tap it to browse tabs and sections."
+        "Use the sidebar to switch pages. Drag the video tile to move the panel."
     );
 }
 
@@ -1617,20 +1654,16 @@ static void NavigationSheet() {
     ImGui::End();
 }
 
+} // namespace StudioUI
+#include "CompactPanel.h"
+namespace StudioUI {
 static void Draw() {
     if(UsableDisplaySize().x<100 || UsableDisplaySize().y<140) return;
+    custom::touch::Update();
     Theme theme(menu);
-    PreviewBackdrop();
 #ifndef STUDIO_STANDALONE_PREVIEW
     if(!isLogin) { LoginPanel(); return; }
 #endif
-    
-    if(ImGui::IsKeyPressed(ImGuiKey_Escape)) {
-        if(ContentVisible) ContentVisible=false;
-        else if(RadialExpanded) RadialExpanded=false;
-    }
-    
-    ControlCenter();
-    RadialMenu();
+    CompactPanel();
 }
 } // namespace StudioUI

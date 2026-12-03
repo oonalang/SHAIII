@@ -1,0 +1,140 @@
+#include "../src/main/jni/Preview/PreviewState.h"
+#include "../src/main/jni/UI/ApplicationUI.h"
+#include "../src/main/jni/ImGui/imgui_impl_opengl3.h"
+#include <EGL/eglext.h>
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <vector>
+#include <cstdio>
+JavaVM* VM=nullptr;
+
+static void Background(int width,int height) {
+    glViewport(0,0,width,height);glDisable(GL_SCISSOR_TEST);
+    glClearColor(.34f,.42f,.45f,1);glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    for(int y=0;y<height;y+=24) for(int x=0;x<width;x+=24) {
+        const bool alternate=((x/24+y/24)&1)!=0;
+        glScissor(x,y,24,24);glClearColor(alternate?.53f:.32f,alternate?.64f:.43f,alternate?.65f:.47f,1);glClear(GL_COLOR_BUFFER_BIT);
+    }
+    glScissor(width/2-55,0,110,height);glClearColor(.22f,.30f,.33f,1);glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+}
+static void Save(const std::filesystem::path& path,int width,int height) {
+    std::vector<unsigned char> pixels(width*height*4);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+    std::ofstream file(path,std::ios::binary);file<<"P6\n"<<width<<' '<<height<<"\n255\n";
+    for(int y=height-1;y>=0;--y) for(int x=0;x<width;++x) file.write(reinterpret_cast<char*>(pixels.data()+(y*width+x)*4),3);
+    assert(file.good());
+}
+static void Frame(int width=1280,int height=720) {
+    auto& io=ImGui::GetIO();io.DisplaySize=ImVec2(width,height);io.DeltaTime=1.f/60.f;
+    ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(width,height);
+    clay::Capture(width,height,StudioUI::ContentVisible,false,ImGui::GetTime());
+    StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    assert(glGetError()==GL_NO_ERROR);
+    assert(GImGui->StyleVarStack.Size==0 && GImGui->ColorStack.Size==0);
+}
+static ImVec2 Point(float x,float y) {return StudioUI::Add(StudioUI::CompactPosition,StudioUI::V(x,y));}
+static void Move(ImVec2 at) {
+    auto& io=ImGui::GetIO();io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);io.AddMousePosEvent(at.x,at.y);Frame();
+}
+static void Down(ImVec2 at) {Move(at);ImGui::GetIO().AddMouseButtonEvent(0,true);Frame();}
+static void TouchUp() {ImGui::GetIO().AddMouseButtonEvent(0,false);Frame();Frame();}
+static void Click(ImVec2 at) {Down(at);TouchUp();}
+static ImGuiWindow* Content() {
+    auto* root=ImGui::FindWindowByName("##extreme_panel");assert(root);
+    for(auto* window:GImGui->Windows)
+        if(window->ParentWindow==root && std::strstr(window->Name,"##compact_content")) return window;
+    assert(false);return nullptr;
+}
+static void InputChecks() {
+    StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);Frame();Frame();
+    const int pages[]{6,0,1,2,3,5,4};
+    for(int i=0;i<7;++i) {Click(Point(23,39+i*42+18));assert(StudioUI::Page==pages[i]);}
+    StudioUI::Page=1;Config.ExtraMenu.NoCrouch=false;Config.ExtraMenu.NoSprintFire=false;Frame();Frame();
+    Click(Point(100,107));assert(Config.ExtraMenu.NoCrouch);
+    Click(Point(500,107));assert(Config.ExtraMenu.NoSprintFire);
+    Config.ExtraMenu.NoCrouch=false;
+    auto start=Point(100,107);Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(80)));TouchUp();
+    assert(!Config.ExtraMenu.NoCrouch);
+    auto* content=Content();
+    const float expected=std::min(content->ScrollMax.y,StudioUI::S(80));
+    assert(expected>0 && std::fabs(content->Scroll.y-expected)<1.f);
+    content->Scroll.y=0;content->ScrollTarget.y=FLT_MAX;Frame();Frame();
+    start=Point(100,107);Down(start);custom::touch::Cancel();ImGui::ClearActiveID();TouchUp();
+    assert(!Config.ExtraMenu.NoCrouch);
+    Config.ExtraMenu.PickupRange=1.f;
+    start=Point(510,235);Down(start);Move(ImVec2(start.x+StudioUI::S(210),start.y));TouchUp();
+    assert(Config.ExtraMenu.PickupRange>2.f && Config.ExtraMenu.PickupRange<=3.f);
+    const float range=Config.ExtraMenu.PickupRange;
+    start=Point(510,235);Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(70)));TouchUp();
+    assert(Config.ExtraMenu.PickupRange==range);
+    StudioUI::Page=2;PhantomTrigger::SetSettings({});Frame();Frame();
+    Click(Point(100,107));assert(PhantomTrigger::GetSettings().enabled);
+    StudioUI::Page=3;Config.ExtraMenu.Hit=false;Frame();Frame();
+    Click(Point(500,285));assert(Config.ExtraMenu.Hit);
+    StudioUI::Page=4;Config.ExtraMenu.Blueprints=false;Frame();Frame();
+    Click(Point(100,107));assert(Config.ExtraMenu.Blueprints);
+    const auto before=StudioUI::CompactPosition;
+    start=Point(22,16);Down(start);Move(ImVec2(start.x+30,start.y+15));TouchUp();
+    assert(StudioUI::CompactPosition.x>before.x+20 && StudioUI::CompactPosition.y>before.y+10);
+    Click(Point(866,16));assert(!StudioUI::ContentVisible);
+    Click(ImVec2(640,720-StudioUI::S(18)));assert(StudioUI::ContentVisible);
+    std::puts("Destination UI: seven sidebar routes, feature bindings, drag/collapse/restore, tap cancellation, single-rate touch scrolling and slider gestures passed");
+}
+static void MultisampleCheck() {
+    GLuint fbo,buffer;glGenFramebuffers(1,&fbo);glGenRenderbuffers(1,&buffer);
+    glBindFramebuffer(GL_FRAMEBUFFER,fbo);glBindRenderbuffer(GL_RENDERBUFFER,buffer);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER,4,GL_RGBA8,1280,720);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_RENDERBUFFER,buffer);
+    assert(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE);
+    Background(1280,720);clay::Capture(1280,720,true,false,ImGui::GetTime()+2);
+    assert(clay::materialValid && glGetError()==GL_NO_ERROR);
+    GLint current;glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&current);assert(static_cast<GLuint>(current)==fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER,0);glDeleteFramebuffers(1,&fbo);glDeleteRenderbuffers(1,&buffer);
+    std::puts("Frosted glass: multisample framebuffer resolve and framebuffer-state restoration passed");
+}
+int main(int argc,char** argv) {
+    assert(argc==2 || argc==3);const std::filesystem::path output(argv[1]);std::filesystem::create_directories(output);
+    auto platform=reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));assert(platform);
+    const auto display=platform(EGL_PLATFORM_SURFACELESS_MESA,EGL_DEFAULT_DISPLAY,nullptr);EGLint major,minor;assert(eglInitialize(display,&major,&minor));
+    assert(eglBindAPI(EGL_OPENGL_ES_API));
+    const EGLint attributes[]{EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT_KHR,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_NONE};
+    EGLConfig config;EGLint count;assert(eglChooseConfig(display,attributes,&config,1,&count)&&count);
+    const EGLint contextAttributes[]{EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};
+    const auto context=eglCreateContext(display,config,EGL_NO_CONTEXT,contextAttributes);
+    const EGLint surfaceAttributes[]{EGL_WIDTH,1280,EGL_HEIGHT,720,EGL_NONE};
+    const auto surface=eglCreatePbufferSurface(display,config,surfaceAttributes);assert(eglMakeCurrent(display,surface,surface,context));
+    ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.DeltaTime=1.f/60.f;
+    StudioUI::Initialize(io);InitializePreviewState();
+    menu[0]=173.f/255.f;menu[1]=192.f/255.f;menu[2]=1;
+    Config.ExtraMenu.NoCrouch=Config.ExtraMenu.NoSprintFire=Config.ExtraMenu.NoSlideFatigue=true;
+    Config.ExtraMenu.FastPickup=true;Config.ExtraMenu.PickupRange=2.2f;Config.ExtraMenu.Hit=true;Config.ExtraMenu.HitboxScale=2.5f;
+    pickup::available=slide_fatigue::available=true;
+    if(argc==3) {
+        auto image=std::make_shared<ui_assets::Pixels>();image->width=1024;image->height=576;image->frames=132;image->columns=16;image->duration=16.466667;
+        std::ifstream file(argv[2],std::ios::binary);image->rgba={std::istreambuf_iterator<char>(file),std::istreambuf_iterator<char>()};
+        assert(image->rgba.size()==1024*576*4);
+        auto snapshot=std::make_shared<ui_assets::Snapshot>();snapshot->video=image;ui_assets::Publish(snapshot);
+    }
+    assert(ImGui_ImplOpenGL3_Init("#version 300 es"));
+    const int pages[]{1,3,2,4,1};const char* names[]{"movement","memory","trigger","blueprints","landscape"};
+    for(int i=0;i<5;++i) {
+        const int width=i==4?640:1280,height=i==4?360:720;
+        StudioUI::Page=pages[i];StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);
+        for(int frame=0;frame<(i==0?48:4);++frame) {
+            io.DisplaySize=ImVec2(width,height);ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();
+            Background(width,height);clay::Capture(width,height,true,false,ImGui::GetTime());
+            StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+            assert(glGetError()==GL_NO_ERROR);assert(clay::materialValid);
+            assert(GImGui->StyleVarStack.Size==0 && GImGui->ColorStack.Size==0);
+        }
+        Save(output/(std::string(names[i])+".ppm"),width,height);
+    }
+    StudioUI::Page=1;StudioUI::ContentVisible=true;io.DisplaySize=ImVec2(1280,720);io.DeltaTime=8.f;
+    ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(1280,720);clay::Capture(1280,720,true,false,ImGui::GetTime());StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    Save(output/"video-later.ppm",1280,720);assert(glGetError()==GL_NO_ERROR);
+    InputChecks();MultisampleCheck();
+    ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext();eglTerminate(display);
+    std::puts("Destination UI: production controls and frosted shader rendered in five layouts; balanced stacks and GL state passed");
+}
