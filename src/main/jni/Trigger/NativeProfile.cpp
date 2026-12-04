@@ -44,6 +44,11 @@ const char* PendingDecodeReason(std::uintptr_t rva) noexcept {
         case 0x66F0820: return "Waiting for decoded raycast scratch getter (0x66F0820)";
         case 0x66FE6B4: return "Waiting for decoded detailed target trace (0x66FE6B4)";
         case 0x78AF19C: return "Waiting for decoded collider target lookup (0x78AF19C)";
+        case 0x8B5D5D4: return "Waiting for decoded RPG projectile velocity (0x8B5D5D4)";
+        case 0x6EBFCD0: return "Waiting for decoded RPG projectile destruction (0x6EBFCD0)";
+        case 0x532DF40: return "Waiting for decoded Transform.get_position (0x532DF40)";
+        case 0x6700AF4: return "Waiting for decoded vehicle target center (0x6700AF4)";
+        case 0x670D614: return "Waiting for decoded vehicle liveness (0x670D614)";
         default:
             return nullptr;
     }

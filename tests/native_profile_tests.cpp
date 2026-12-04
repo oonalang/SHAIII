@@ -137,6 +137,29 @@ void ValidationPolicy(Module& module) {
             ValidationResult::InvalidProfile, "overflowing module addresses rejected");
 }
 
+void LauncherReadiness(Module& module) {
+    constexpr CodeCheck launcher[]{
+        {"RPG velocity pending", 0x8B5D5D4, {0x39,0x19,0xb9,0x6b,0x10,0xef,0xbb,0x8f,0x79,0x18,0x19,0x2f,0xd8,0x4c,0x9d,0x4b}},
+        {"RPG lifetime pending", 0x6EBFCD0, {0xf1,0x19,0x19,0x2e,0x51,0xec,0x1a,0xe9,0x11,0x90,0x5a,0xe0,0x19,0x18,0x59,0xa0}},
+        {"Target transform pending", 0x532DF40, {0x75,0x21,0x99,0x8e,0x31,0x19,0x99,0x4b,0x71,0xe3,0x2a,0x20,0xf9,0xda,0x9f,0x4b}},
+        {"Vehicle center pending", 0x6700AF4, {0x97,0x27,0x2c,0x8e,0xed,0x63,0x6c,0xe1,0xed,0x18,0x19,0xad,0xf9,0x1a,0x0d,0xb3}},
+        {"Vehicle liveness pending", 0x670D614, {0x15,0xcf,0x5c,0x0d,0xfa,0x1a,0x06,0xb3,0xb2,0xd4,0x5c,0x0d,0xfb,0x1a,0x06,0xb3}}
+    };
+    const char* reason = nullptr;
+    for (const auto& entry : launcher) {
+        std::memcpy(module.bytes + entry.rva, entry.expected.data(), entry.expected.size());
+        Require(!NativeProfileDetail::RequiresExactRuntimePrefix(entry.rva),
+                "launcher disk prefix waits for the game's loader");
+    }
+    Require(NativeProfileDetail::ValidateModule(module.base(), module.segments.data(),
+            module.segments.size(), launcher, std::size(launcher), reason) == ValidationResult::ModuleUnavailable,
+            "launcher hooks wait while native methods are encoded");
+    for (const auto& entry : launcher) module.bytes[entry.rva] ^= 1;
+    Require(NativeProfileDetail::ValidateModule(module.base(), module.segments.data(),
+            module.segments.size(), launcher, std::size(launcher), reason) == ValidationResult::Ready,
+            "launcher hooks can initialize after loader decoding");
+}
+
 void ReadableMappings(Module& module) {
     std::array<unsigned char, 16> actual{};
     constexpr std::uintptr_t anchor = 0xC913748;
@@ -260,6 +283,7 @@ int main(int argc, char** argv) {
     } else {
         NoteParsing(module);
         ValidationPolicy(module);
+        LauncherReadiness(module);
         ReadableMappings(module);
         RetryAndPublish(module);
     }

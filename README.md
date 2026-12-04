@@ -41,7 +41,7 @@ The existing live authentication endpoint already supports this client. The sepa
 - One sidebar and a page title. Related controls sit in two columns of compact cards that stack on narrow screens.
 - Looping library video in the upper sidebar tile, replacing the letter badge.
 - Mini brand mark and a complete vertical **SHAI** label, replacing the palette dots.
-- Compact controls, touch scrolling, canceled-tap protection, horizontal slider gestures, draggable video tile and collapse / restore.
+- Compact controls, touch scrolling, canceled-tap protection, horizontal slider gestures, draggable video tile and a bottom swipe handle. Close the menu, then swipe upward from the handle and release to bring it back with a slide-in animation.
 - Existing Visuals, Movement, Aim, Memory, Skins, Home, About and Build content remains reachable.
 
 The layout uses the same separation of panel geometry, widget rendering, and touch input found in NPC’s Lite port. SHAI uses its own frosted surfaces, fonts, and icons. [Lite UI source notes](https://github.com/oonalang/NPC/blob/898c42d7a68b7ea49171b0fccfca3191cfef156c/src/main/jni/Assets/LITE_UI_SOURCES.md)
@@ -94,7 +94,7 @@ On Linux with Mesa EGL / GLES development headers, a JDK JNI header, C++17 and P
 JNI_INCLUDE_DIR="$JAVA_HOME/include" tools/capture-ui.sh /tmp/shaiii-ui
 ```
 
-This renders six menu layouts plus landscape / portrait login, pending and rejected states, and tests all seven sidebar routes, migrated control bindings, slider gestures, scrolling, canceled taps, drag, collapse / restore, pending-login lockout, balanced ImGui stacks, shader execution and multisample framebuffer restoration. For the configured clip, the review run supplied `VIDEO_ATLAS` as a raw 1024×576 RGBA atlas of 132 center-cropped 64×64 frames over 16.466667 seconds. Without that optional fixture, captures show the built-in logo.
+This renders six menu layouts plus landscape / portrait login, pending and rejected states, and tests all seven sidebar routes, migrated control bindings, slider gestures, scrolling, canceled taps, drag, collapse and upward-swipe restore, pending-login lockout, balanced ImGui stacks, shader execution and multisample framebuffer restoration. Swipe checks cover ignored taps, short and wrong-direction drags, cancellation, rotation, opening animation and Android bottom insets. For the configured clip, the review run supplied `VIDEO_ATLAS` as a raw 1024×576 RGBA atlas of 132 center-cropped 64×64 frames over 16.466667 seconds. Without that optional fixture, captures show the built-in logo.
 
 ## Source notices
 

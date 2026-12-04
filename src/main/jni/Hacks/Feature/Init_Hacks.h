@@ -190,6 +190,8 @@ struct sConfig {
     
     struct sWeaponAim {
         bool Aimbot360;
+        bool LauncherTracking = false;
+        int LauncherTargets = 2;
         bool AimLock;
         bool AimAssist;
         bool Jump;

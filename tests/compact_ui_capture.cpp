@@ -1,11 +1,13 @@
 #include "../src/main/jni/Preview/PreviewState.h"
 #include "../src/main/jni/UI/ApplicationUI.h"
+#include "../src/main/jni/Trigger/TriggerOverlay.h"
 #include "../src/main/jni/ImGui/imgui_impl_opengl3.h"
 #include <EGL/eglext.h>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <unordered_map>
+#include <set>
 #include <vector>
 #include <cstdio>
 JavaVM* VM=nullptr;
@@ -48,18 +50,32 @@ static void Frame(int width=1280,int height=720) {
         custom::touch::Update();StudioUI::Theme theme(menu);
         const auto actions=StudioUI::DrawAccessPanel(AccessKey,sizeof(AccessKey),AccessRemember,AccessPending,AccessError);
         Submissions+=actions.submit;Pastes+=actions.paste;
-    } else StudioUI::Draw();
+    } else {
+        PhantomTrigger::DrawCrosshair(ImGui::GetBackgroundDrawList(), width, height);
+        StudioUI::Draw();
+    }
     ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     assert(glGetError()==GL_NO_ERROR);
     assert(GImGui->StyleVarStack.Size==0 && GImGui->ColorStack.Size==0);
 }
 static ImVec2 Point(float x,float y) {return StudioUI::Add(StudioUI::CompactPosition,StudioUI::V(x,y));}
-static void Move(ImVec2 at) {
-    auto& io=ImGui::GetIO();io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);io.AddMousePosEvent(at.x,at.y);Frame();
+static void Move(ImVec2 at,int width=1280,int height=720) {
+    auto& io=ImGui::GetIO();io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);io.AddMousePosEvent(at.x,at.y);Frame(width,height);
 }
-static void Down(ImVec2 at) {Move(at);ImGui::GetIO().AddMouseButtonEvent(0,true);Frame();}
-static void TouchUp() {ImGui::GetIO().AddMouseButtonEvent(0,false);Frame();Frame();}
-static void Click(ImVec2 at) {Down(at);TouchUp();}
+static void Down(ImVec2 at,int width=1280,int height=720) {Move(at,width,height);ImGui::GetIO().AddMouseButtonEvent(0,true);Frame(width,height);}
+static void TouchUp(int width=1280,int height=720) {ImGui::GetIO().AddMouseButtonEvent(0,false);Frame(width,height);Frame(width,height);}
+static void Click(ImVec2 at,int width=1280,int height=720) {Down(at,width,height);TouchUp(width,height);}
+static ImRect SwipeArea() {
+    auto* window=ImGui::FindWindowByName("##shai_restore");assert(window && window->Active);
+    return Items.at(window->GetID("##swipe_open"));
+}
+static void SwipeOpen(int width=1280,int height=720) {
+    const auto start=SwipeArea().GetCenter();
+    Down(start,width,height);Move(ImVec2(start.x,start.y-StudioUI::S(96)),width,height);
+    assert(!StudioUI::ContentVisible);
+    TouchUp(width,height);assert(StudioUI::ContentVisible);
+    for(int i=0;i<20;++i) Frame(width,height);
+}
 static ImGuiWindow* Content() {
     auto* root=ImGui::FindWindowByName("##shai_panel");assert(root);
     for(auto* window:GImGui->Windows)
@@ -103,6 +119,20 @@ static void InputChecks() {
     assert(Config.ExtraMenu.PickupRange==range);
     StudioUI::Page=2;PhantomTrigger::SetSettings({});Frame();Frame();
     Click(Control("Triggerbot", "Triggerbot").GetCenter());assert(PhantomTrigger::GetSettings().enabled);
+    Config.Aim.LauncherTracking = false;
+    Click(Control("Additional controls", "Auto Track").GetCenter());assert(Config.Aim.LauncherTracking);
+    Click(Control("Additional controls", "Auto Track targets", "##value").GetCenter());
+    auto* launcherPopup = ImGui::FindWindowByName("##Combo_00");
+    assert(launcherPopup && launcherPopup->Active);
+    Click(Items.at(ImHashStr("Vehicles", 0, launcherPopup->GetID(1))).GetCenter());
+    assert(Config.Aim.LauncherTargets == 1);
+    auto fov = Control("Assistance", "Field of view", "##value");
+    auto fovStart = ImVec2(fov.Min.x + fov.GetWidth() * .2f, fov.GetCenter().y);
+    Down(fovStart);Move(ImVec2(fov.Min.x + fov.GetWidth() * .6f, fovStart.y));TouchUp();
+    assert(Config.Aim.size > 250 && Config.Aim.size < 350);
+    Config.Aim.size = 0;
+    Config.Aim.LauncherTargets = 2;
+    Click(Control("Additional controls", "Auto Track").GetCenter());assert(!Config.Aim.LauncherTracking);
     StudioUI::Page=3;Config.ExtraMenu.Hit=false;Frame();Frame();
     Click(Control("Hitbox", "Adjustable Hitbox").GetCenter());assert(Config.ExtraMenu.Hit);
     const bool recoil = Config.ExtraMenu.Recoil;
@@ -118,7 +148,7 @@ static void InputChecks() {
     start=Point(22,16);Down(start);Move(ImVec2(start.x+30,start.y+15));TouchUp();
     assert(StudioUI::CompactPosition.x>before.x+20 && StudioUI::CompactPosition.y>before.y+10);
     Click(Point(687,16));assert(!StudioUI::ContentVisible);
-    Click(ImVec2(640,720-StudioUI::S(18)));assert(StudioUI::ContentVisible);
+    SwipeOpen();
     Click(Control("Workspace", "About", nullptr).GetCenter());assert(StudioUI::Page==7);
     StudioUI::Page=4;Frame();Frame();
     Click(Control("Workspace", "Build", nullptr).GetCenter());assert(StudioUI::Page==8);
@@ -128,8 +158,116 @@ static void InputChecks() {
     const auto stackedMovement=Control("Movement", "No Crouch", "##toggle", false);
     const auto stackedPickup=Control("Pickup", "Fast Pickup", "##toggle", false);
     assert(std::fabs(stackedPickup.Min.x-stackedMovement.Min.x)<2.f && stackedPickup.Min.y>stackedMovement.Max.y);
-    std::puts("Destination UI: seven sidebar routes, feature bindings, drag/collapse/restore, tap cancellation, single-rate touch scrolling and slider gestures passed");
+    std::puts("Destination UI: seven sidebar routes, feature bindings, drag/collapse/swipe restore, tap cancellation, single-rate touch scrolling and slider gestures passed");
 }
+static void SwipeChecks(const std::filesystem::path& output) {
+    const int savedPage=StudioUI::Page;
+    StudioUI::ContentVisible=false;StudioUI::BottomInset=0;Frame();Frame();
+    Save(output/"menu-swipe-handle.ppm",1280,720);
+    const auto start=SwipeArea().GetCenter();
+    Click(start);assert(!StudioUI::ContentVisible);
+    Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(16)));TouchUp();assert(!StudioUI::ContentVisible);
+    Down(start);Move(ImVec2(start.x+StudioUI::S(120),start.y-StudioUI::S(24)));TouchUp();assert(!StudioUI::ContentVisible);
+    Down(start);Move(ImVec2(start.x,start.y+StudioUI::S(24)));TouchUp();assert(!StudioUI::ContentVisible);
+    Down(ImVec2(start.x-StudioUI::S(110),start.y));Move(ImVec2(start.x,start.y-StudioUI::S(96)));
+    TouchUp();assert(!StudioUI::ContentVisible);
+    Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(96)));
+    custom::touch::Cancel();ImGui::ClearActiveID();TouchUp();assert(!StudioUI::ContentVisible);
+    Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(96)));
+    assert(!StudioUI::ContentVisible && StudioUI::RestoreLift.value>0);
+    Save(output/"menu-swipe-drag.ppm",1280,720);
+    TouchUp();assert(StudioUI::ContentVisible && StudioUI::Page==savedPage);
+    auto* panel=ImGui::FindWindowByName("##shai_panel");assert(panel);
+    assert(panel->Pos.y>StudioUI::CompactPosition.y+StudioUI::S(40));
+    Save(output/"menu-swipe-opening.ppm",1280,720);
+    for(int i=0;i<20;++i) Frame();
+    assert(std::fabs(panel->Pos.y-StudioUI::CompactPosition.y)<1.f);
+    Save(output/"menu-swipe-open.ppm",1280,720);
+    const ImVec2 layouts[]{ImVec2(1280,720),ImVec2(640,360),ImVec2(360,720)};
+    for(const auto layout:layouts) {
+        const int width=static_cast<int>(layout.x),height=static_cast<int>(layout.y);
+        StudioUI::ContentVisible=false;StudioUI::BottomInset=32;Frame(width,height);Frame(width,height);
+        const auto area=SwipeArea();
+        assert(area.Min.x>=0 && area.Max.x<=width && area.Max.y<=height-StudioUI::BottomInset);
+        if(width==360) Save(output/"menu-swipe-portrait.ppm",width,height);
+        SwipeOpen(width,height);assert(StudioUI::Page==savedPage);
+    }
+    StudioUI::ContentVisible=false;Frame();Frame();
+    const auto rotatingStart=SwipeArea().GetCenter();
+    Down(rotatingStart);Move(ImVec2(rotatingStart.x,rotatingStart.y-StudioUI::S(96)));
+    Frame(360,720);TouchUp(360,720);assert(!StudioUI::ContentVisible);
+    StudioUI::BottomInset=0;StudioUI::ContentVisible=true;Frame();Frame();
+    std::puts("Swipe handle: upward release opens with animation; taps, short, sideways, downward, outside, canceled and rotated gestures stay closed; three layouts and Android bottom insets passed");
+}
+static void CrosshairChecks(const std::filesystem::path& output) {
+    StudioUI::Page = 2;
+    StudioUI::ContentVisible = true;
+    StudioUI::CompactPosition = ImVec2(-1, -1);
+    PhantomTrigger::SetSettings({});
+    TriggerDotStyle::appearance = {};
+    Frame();Frame();
+    Click(Control("Triggerbot", "Crosshair").GetCenter());
+    assert(PhantomTrigger::GetSettings().showDot);
+    Click(Control("Triggerbot", "Crosshair style", "##value").GetCenter());
+    auto* popup = ImGui::FindWindowByName("##Combo_00");
+    assert(popup && popup->Active);
+    Click(Items.at(ImHashStr("Cross", 0, popup->GetID(1))).GetCenter());
+    assert(TriggerDotStyle::appearance.shape == TriggerDotStyle::Shape::Cross);
+    auto size = Control("Triggerbot", "Crosshair size", "##value");
+    auto start = ImVec2(size.Min.x + size.GetWidth() * .2f, size.GetCenter().y);
+    Down(start);Move(ImVec2(size.Min.x + size.GetWidth() * .6f, start.y));TouchUp();
+    assert(TriggerDotStyle::appearance.radius > 16);
+    Save(output/"crosshair-controls.ppm", 1280, 720);
+    Click(Control("Triggerbot", "Crosshair adjustments", nullptr).GetCenter());
+    auto gap = Control("Triggerbot", "Crosshair gap", "##value");
+    start = ImVec2(gap.Min.x + gap.GetWidth() * .2f, gap.GetCenter().y);
+    Down(start);Move(ImVec2(gap.Min.x + gap.GetWidth() * .8f, start.y));TouchUp();
+    assert(TriggerDotStyle::appearance.gap > 16);
+    Click(Control("Triggerbot", "Crosshair adjustments", nullptr).GetCenter());
+    Click(Control("Triggerbot", "Reset crosshair", nullptr).GetCenter());
+    assert(TriggerDotStyle::appearance.shape == TriggerDotStyle::Shape::Dot &&
+        TriggerDotStyle::appearance.radius == 3 && TriggerDotStyle::appearance.gap == 3);
+    Click(Control("Triggerbot", "Crosshair").GetCenter());
+    assert(!PhantomTrigger::GetSettings().showDot);
+    StudioUI::ContentVisible = false;
+    Frame();Frame();
+    const auto pixels = [] {
+        std::vector<unsigned char> result(200 * 200 * 4);
+        glReadPixels(540, 260, 200, 200, GL_RGBA, GL_UNSIGNED_BYTE, result.data());
+        return result;
+    };
+    const auto baseline = pixels();
+    auto settings = PhantomTrigger::GetSettings();
+    settings.showDot = true;
+    PhantomTrigger::SetSettings(settings);
+    std::set<std::uint64_t> signatures;
+    for (int shape = 0; shape < 5; ++shape) {
+        auto& style = TriggerDotStyle::appearance;
+        style = {};
+        style.shape = static_cast<TriggerDotStyle::Shape>(shape);
+        style.radius = 10;
+        style.gap = 4;
+        style.thickness = 3;
+        style.outline = 2;
+        style.color[0] = .15f;style.color[1] = 1;style.color[2] = .45f;
+        style.offsetX = 20;style.offsetY = -12;
+        Frame();Frame();
+        const auto rendered = pixels();
+        assert(rendered != baseline);
+        std::uint64_t signature = 1469598103934665603ULL;
+        for (auto channel : rendered) signature = (signature ^ channel) * 1099511628211ULL;
+        signatures.insert(signature);
+        Save(output/("crosshair-" + std::to_string(shape) + ".ppm"), 1280, 720);
+    }
+    assert(signatures.size() == 5);
+    settings.showDot = false;
+    PhantomTrigger::SetSettings(settings);
+    TriggerDotStyle::appearance = {};
+    StudioUI::ContentVisible = true;
+    Frame();
+    std::puts("Crosshair: enable/disable, style selection, size/gap adjustments, reset and five distinct rendered styles passed");
+}
+
 static void MultisampleCheck() {
     GLuint fbo,buffer;glGenFramebuffers(1,&fbo);glGenRenderbuffers(1,&buffer);
     glBindFramebuffer(GL_FRAMEBUFFER,fbo);glBindRenderbuffer(GL_RENDERBUFFER,buffer);
@@ -206,7 +344,7 @@ int main(int argc,char** argv) {
     StudioUI::Page=1;StudioUI::ContentVisible=true;io.DisplaySize=ImVec2(1280,720);io.DeltaTime=8.f;
     ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(1280,720);clay::Capture(1280,720,true,false,ImGui::GetTime());StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     Save(output/"video-later.ppm",1280,720);assert(glGetError()==GL_NO_ERROR);
-    AccessChecks(output);InputChecks();MultisampleCheck();
+    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);MultisampleCheck();
     ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext();eglTerminate(display);
     std::puts("Destination UI: production controls and frosted shader rendered in six layouts; balanced stacks and GL state passed");
 }

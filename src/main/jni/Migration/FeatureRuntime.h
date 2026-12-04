@@ -6,6 +6,7 @@
 #include "../System/Hooks/Pickup.h"
 #include "../System/Hooks/SlideFatigue.h"
 #include "../System/Hooks/Hitbox.h"
+#include "../System/Hooks/LauncherTracking.h"
 #include "../BlueprintTierFilter.h"
 #include <atomic>
 #include <thread>
@@ -45,9 +46,11 @@ inline void Start(std::uintptr_t base) {
             slide_fatigue::Install(base, install);
             pickup::Install(base, install);
             hitbox::Install(base, install);
+            const bool launcherReady = launcher_tracking::Install(base);
             const bool triggerReady = PhantomTrigger::InitializeNativeTrigger(base);
             if (triggerReady && utilitiesReady.load() && slide_fatigue::available.load() &&
-                pickup::available.load() && hitbox::available.load() && !hitbox::NeedsProbe()) break;
+                pickup::available.load() && hitbox::available.load() && !hitbox::NeedsProbe() &&
+                (!launcher_tracking::Read().enabled || launcherReady)) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
         installing = false;
@@ -64,7 +67,10 @@ inline void Tick(std::uintptr_t base, bool validSession) {
     slide_fatigue::Publish(Config.ExtraMenu.NoSlideFatigue);
     pickup::Publish(Config.ExtraMenu.FastPickup, Config.ExtraMenu.PickupRange);
     hitbox::Publish(Config.ExtraMenu.Hit, Config.ExtraMenu.HitboxScale);
+    launcher_tracking::Publish(Config.Aim.LauncherTracking, Config.Aim.size,
+        static_cast<launcher_tracking::Targets>(Config.Aim.LauncherTargets + 1));
     if (validSession && (!attempted || !previous)) {attempted = true; Start(base);}
+    if (validSession && Config.Aim.LauncherTracking && !launcher_tracking::available.load()) Start(base);
 #ifndef STUDIO_STANDALONE_PREVIEW
     static bool patched = false;
     const bool requested = validSession && Config.ExtraMenu.NoCrouch && utilitiesReady.load(std::memory_order_acquire);

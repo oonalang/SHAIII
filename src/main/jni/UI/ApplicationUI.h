@@ -1,6 +1,7 @@
 #pragma once
 #include "StudioComponents.h"
 #include "../Trigger/TriggerRuntime.h"
+#include "../Trigger/TriggerDotStyle.h"
 #include "../Migration/FeatureRuntime.h"
 #include "../BlueprintTierFilter.h"
 #include <string>
@@ -105,6 +106,30 @@ static void Movement() {
     });
 }
 
+static void CrosshairControls() {
+    auto& style = TriggerDotStyle::appearance;
+    TriggerDotStyle::Normalize(style);
+    static const char* shapes[]{"Dot", "Cross", "Circle", "Circle and cross", "T-shape"};
+    Choice("Crosshair style", style.shape, shapes, 5);
+    Slider("Crosshair size", &style.radius, 1, style.shape == TriggerDotStyle::Shape::Dot ? 12 : 32, "%.0f px");
+    Color("Crosshair color", style.color);
+    if (ImGui::CollapsingHeader("Crosshair adjustments")) {
+        if (style.shape != TriggerDotStyle::Shape::Dot) {
+            if (style.shape != TriggerDotStyle::Shape::Circle) Slider("Crosshair gap", &style.gap, 0, 24, "%.0f px");
+            Slider("Crosshair thickness", &style.thickness, 1, 8, "%.1f px");
+            Toggle("Center dot", &style.centerDot);
+        }
+        Slider("Crosshair outline", &style.outline, 0, 5, "%.1f px");
+        float opacity = style.opacity * 100;
+        Slider("Crosshair opacity", &opacity, 10, 100, "%.0f%%");
+        style.opacity = opacity / 100;
+        Slider("Horizontal offset", &style.offsetX, -100, 100, "%.0f px");
+        Slider("Vertical offset", &style.offsetY, -100, 100, "%.0f px");
+    }
+    if (Button("Reset crosshair", ImVec2(-1, S(28)))) style = {};
+    TriggerDotStyle::Normalize(style);
+}
+
 static void AimControls() {
     ControlColumns([] {
         ControlCard("Triggerbot", [] {
@@ -114,12 +139,20 @@ static void AimControls() {
             int mode = settings.mode == PhantomTrigger::Mode::ADSOnly ? 1 : 0;
             Choice("Triggerbot Mode", mode, modes, 2);
             settings.mode = mode ? PhantomTrigger::Mode::ADSOnly : PhantomTrigger::Mode::Both;
-            Toggle("Dot Crosshair", &settings.showDot);
+            Toggle("Crosshair", &settings.showDot);
+            if (settings.showDot) CrosshairControls();
             PhantomTrigger::SetSettings(settings);
         });
         ControlCard("Additional controls", [] {
             Toggle("Aimbot 360", &Config.Aim.Aimbot360);
             Toggle("Bullet track", &Config.Aim.AimSilent);
+            Toggle("Auto Track", &Config.Aim.LauncherTracking);
+            if (Config.Aim.LauncherTracking) {
+                static const char* launcherTargets[]{"Players", "Vehicles", "Players and vehicles"};
+                Choice("Auto Track targets", Config.Aim.LauncherTargets, launcherTargets, 3);
+            }
+            if (Config.Aim.LauncherTracking && !launcher_tracking::available.load())
+                ImGui::TextWrapped("%s", launcher_tracking::StatusText());
             Toggle("Fast revival", &Config.ExtraMenu.Revive);
             Toggle("Fast medicine", &Config.ExtraMenu.Medicine);
         });

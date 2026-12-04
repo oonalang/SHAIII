@@ -16,6 +16,17 @@ run
 compile "$project_dir/tests/blueprint_catalog_test.cpp" "$project_dir/tests/license_gate_stub.cpp"
 run
 printf '%s\n' 'Migrated blueprint catalog/equipment adapter passed'
+compile "$project_dir/tests/kill_decorations_test.cpp" "$project_dir/tests/license_gate_stub.cpp"
+run
+printf '%s\n' 'Kill cosmetic config loading and inventory restoration passed'
+compile "$project_dir/tests/launcher_tracking_test.cpp" \
+    "$project_dir/src/main/jni/System/Hooks/LauncherTracking.cpp" "$project_dir/tests/license_gate_stub.cpp"
+run
+printf '%s\n' 'Launcher acquisition, flight guidance and native fallback passed'
+compile -ffunction-sections -fdata-sections -Wl,--gc-sections \
+    "$project_dir/tests/launcher_vehicle_queries_test.cpp" "$project_dir/src/main/jni/Trigger/NativeQueries.cpp"
+run
+printf '%s\n' 'Vehicle selection, target modes and FOV limits passed'
 compile "$project_dir/tests/hitbox_test.cpp"
 run
 compile -D__ANDROID__ -D__aarch64__ "$project_dir/tests/hitbox_profile_test.cpp" \

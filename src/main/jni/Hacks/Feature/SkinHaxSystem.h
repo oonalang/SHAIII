@@ -14,6 +14,7 @@
 
 #include "Fields.h"
 #include "MythicAttachmentSystem.h"
+#include "KillDecorations.h"
 
 namespace OblivionSkinHax {
 
@@ -554,6 +555,7 @@ static void ApplyToCurrentInstances(const itemInfo& skin) {
     }
 
     ApplyMythicAttachments({baseId, extraId, skinId, itemId, lootId}, skin.MythicAttach);
+    KillDecorations::SelectWeapon(skinId, aliases);
 }
 
 static void SelectSkin(const itemInfo& skin) {
@@ -643,6 +645,7 @@ inline bool InstallCaptureOnly() {
     if (gInstalled.exchange(true)) return true;
     const uintptr_t base = Tools::GetBaseAddress("libunity.so");
     if (!base) { gInstalled.store(false); return false; }
+    KillDecorations::InstallCollectors(base);
 
     // Capture-only constructor hooks must be installed early or the one-time
     // WeaponConf/Inventory constructors are already gone by the time the user
@@ -723,6 +726,15 @@ inline void DrawPanel(float scale) {
 
     const std::vector<itemInfo> db = DatabaseSnapshot();
     const float buttonH = std::max(36.0f, 42.0f * scale);
+    if (ImGui::CollapsingHeader("Kill cosmetics")) {
+        itemInfo selected;
+        {
+            std::lock_guard<std::mutex> lock(gSelectionMutex);
+            selected = gSelectedSkin;
+        }
+        KillDecorations::DrawControls(Tools::GetBaseAddress("libunity.so"),
+            selected.WeaponConf[2], SelectedAliases(selected), selected.Item2Inventory[2]);
+    }
     ImGui::SetNextItemWidth(-145.0f * scale);
     if (ImGui::InputText("##SKINHAX_SEARCH", searchQuery, sizeof(searchQuery))) {}
     if (ImGui::IsItemClicked() || ImGui::IsItemActive()) gSearchKeyboard = true;
