@@ -2,6 +2,7 @@
 #include "../../Security/Access.h"
 #include "../../Trigger/NativeProfile.h"
 #include "../../Trigger/TriggerCompatibility.h"
+#include "../../Runtime/ManagedRead.h"
 #include "../../IL2CppSDKGenerator/Dobby/dobby.h"
 #include <algorithm>
 #include <array>
@@ -47,8 +48,7 @@ std::unordered_map<Address, Record> records;
 Address previousOwner = 0;
 
 template<class T> bool ReadField(Address object, std::size_t offset, T& result) noexcept {
-    return object && offset <= std::numeric_limits<Address>::max() - object &&
-        PhantomTrigger::CompatibilityDetail::ReadSelf(object + offset, &result, sizeof(result));
+    return managed_read::Read(object, offset, result);
 }
 template<class T> T Field(Address object, std::size_t offset) noexcept {
     T result{};

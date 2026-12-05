@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+#include <cstdint>
 
 namespace StudioUI {
 static ImFont* BodyFont = nullptr;
@@ -265,7 +266,8 @@ static bool Slider(const char* label,float* value,float low,float high,const cha
     ImGui::SetCursorScreenPos(p);ImGui::Dummy(ImVec2(width,S(43)));
     ImGui::PopID();return changed;
 }
-template<class Enum> static void Choice(const char* label,Enum& value,const char* const* items,int count) {
+template<class Enum> static void Choice(const char* label,Enum& value,const char* const* items,int count,
+                                       const std::uint32_t* selectionBits=nullptr,const char* preview=nullptr) {
     if(!items || count<=0) return;
     ImGui::PushID(label);
     const auto p=ImGui::GetCursorScreenPos();
@@ -283,7 +285,7 @@ template<class Enum> static void Choice(const char* label,Enum& value,const char
         draw->AddRectFilled(at,Add(at,bounds),hovered||open?IM_COL32(38,42,50,255):IM_COL32(25,29,36,255),S(7));
         draw->AddRect(at,Add(at,bounds),open?Accent():IM_COL32(140,150,165,75),S(7));
         draw->PushClipRect(Add(at,V(6,0)),ImVec2(at.x+width-S(22),at.y+bounds.y),true);
-        Text(draw,Add(at,V(8,8)),14,Ink(),selected>=0&&selected<count?items[selected]:"Select");
+        Text(draw,Add(at,V(8,8)),14,Ink(),preview?preview:selected>=0&&selected<count?items[selected]:"Select");
         draw->PopClipRect();
         const ImVec2 center(at.x+width-S(12),at.y+bounds.y*.5f);
         draw->AddLine(Add(center,V(-3,-2)),Add(center,V(0,2)),Muted(),S(1.3f));
@@ -309,11 +311,18 @@ template<class Enum> static void Choice(const char* label,Enum& value,const char
             ImGui::SetWindowFontScale(Scale);
             for(int i=0;i<count;++i) {
                 ImGui::PushID(i);
-                const bool active=i==selected;
+                const bool active=selectionBits?(selectionBits[i]?(static_cast<std::uint32_t>(selected)&selectionBits[i])!=0:selected==0):i==selected;
                 const bool pressed=ImGui::Selectable(items[i],active,ImGuiSelectableFlags_DontClosePopups,ImVec2(0,row));
+                if(selectionBits && active) {
+                    const auto bounds=ImGui::GetItemRectMax();
+                    ImGui::RenderCheckMark(ImGui::GetWindowDrawList(),ImVec2(bounds.x-S(19),bounds.y-row*.5f-S(5)),Accent(),S(10));
+                }
                 if(pressed && (!custom::touch::Applies() || custom::touch::Tap())) {
-                    value=static_cast<Enum>(i);
-                    ImGui::CloseCurrentPopup();
+                    if(selectionBits) value=static_cast<Enum>(selectionBits[i]?static_cast<std::uint32_t>(selected)^selectionBits[i]:0);
+                    else {
+                        value=static_cast<Enum>(i);
+                        ImGui::CloseCurrentPopup();
+                    }
                 }
                 if(active && ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
                 ImGui::PopID();

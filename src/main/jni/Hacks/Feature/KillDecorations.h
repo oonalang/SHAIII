@@ -2,6 +2,7 @@
 #include "../../ImGui/imgui.h"
 #include "../../Security/Access.h"
 #include "../../Trigger/NativeProfile.h"
+#include "../../Runtime/ManagedRead.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -76,11 +77,7 @@ inline bool ReadBytes(const void* object, std::size_t offset, void* result, std:
     const auto base = reinterpret_cast<std::uintptr_t>(object);
     if (!base || !size || offset > std::numeric_limits<std::uintptr_t>::max() - base ||
         size - 1 > std::numeric_limits<std::uintptr_t>::max() - base - offset) return false;
-    auto* first = reinterpret_cast<void*>(base + offset);
-    auto* last = reinterpret_cast<void*>(base + offset + size - 1);
-    if (!Tools::IsPtrValid(first) || !Tools::IsPtrValid(last)) return false;
-    std::memcpy(result, first, size);
-    return true;
+    return managed_read::Copy(base + offset, result, size);
 }
 template<class T> inline bool Read(const void* object, std::size_t offset, T& result) {
     return ReadBytes(object, offset, &result, sizeof(result));
@@ -230,6 +227,11 @@ inline void ApplyLocalInventory(void* pawn, void* inventory) {
 }
 inline void Tick() {
     if (!verifiedBase.load(std::memory_order_acquire)) return;
+    {
+        std::lock_guard<std::mutex> lock(stateMutex);
+        const auto selected = preferences.find(activeSkin);
+        if (observations.empty() && (selected == preferences.end() || selected->second == Values{})) return;
+    }
     auto* pawn = GamePlay::get_LocalPawn();
     auto* weapon = pawn ? pawn->get_CurrentWeapon() : nullptr;
     void* inventory = nullptr;

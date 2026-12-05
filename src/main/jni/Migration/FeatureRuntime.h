@@ -7,6 +7,7 @@
 #include "../System/Hooks/SlideFatigue.h"
 #include "../System/Hooks/Hitbox.h"
 #include "../System/Hooks/LauncherTracking.h"
+#include "../System/Hooks/RecoveryTiming.h"
 #include "../BlueprintTierFilter.h"
 #include <atomic>
 #include <thread>
@@ -47,10 +48,12 @@ inline void Start(std::uintptr_t base) {
             pickup::Install(base, install);
             hitbox::Install(base, install);
             const bool launcherReady = launcher_tracking::Install(base);
+            const bool recoveryReady = recovery_timing::Install(base);
             const bool triggerReady = PhantomTrigger::InitializeNativeTrigger(base);
             if (triggerReady && utilitiesReady.load() && slide_fatigue::available.load() &&
                 pickup::available.load() && hitbox::available.load() && !hitbox::NeedsProbe() &&
-                (!launcher_tracking::Read().enabled || launcherReady)) break;
+                (!launcher_tracking::Read().enabled || launcherReady) &&
+                (!recovery_timing::Requested() || recoveryReady)) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
         installing = false;
@@ -69,8 +72,11 @@ inline void Tick(std::uintptr_t base, bool validSession) {
     hitbox::Publish(Config.ExtraMenu.Hit, Config.ExtraMenu.HitboxScale);
     launcher_tracking::Publish(Config.Aim.LauncherTracking, Config.Aim.size,
         static_cast<launcher_tracking::Targets>(Config.Aim.LauncherTargets + 1));
+    recovery_timing::Publish(validSession && Config.ExtraMenu.Revive, validSession && Config.ExtraMenu.Medicine,
+        validSession && Config.ExtraMenu.FastArmorPlate);
     if (validSession && (!attempted || !previous)) {attempted = true; Start(base);}
     if (validSession && Config.Aim.LauncherTracking && !launcher_tracking::available.load()) Start(base);
+    if (validSession && recovery_timing::Requested() && !recovery_timing::available.load()) Start(base);
 #ifndef STUDIO_STANDALONE_PREVIEW
     static bool patched = false;
     const bool requested = validSession && Config.ExtraMenu.NoCrouch && utilitiesReady.load(std::memory_order_acquire);

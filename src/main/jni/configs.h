@@ -12,7 +12,6 @@ void ApplyPatches() {
     if (Config.ExtraMenu.Grapss)    Patches.grap.Modify();      else Patches.grap.Restore();
     if (Config.ExtraMenu.WallHack)   Patches.A1.Modify();        else Patches.A1.Restore();
     if (Config.ExtraMenu.AutoSnipe) Patches.autosnipe.Modify(); else Patches.autosnipe.Restore();
-    if (Config.ExtraMenu.Revive)    Patches.revive.Modify();    else Patches.revive.Restore();
     if (Config.ExtraMenu.Diving)    Patches.wing.Modify();      else Patches.wing.Restore();
     if (Config.ExtraMenu.Tutorial)  Patches.tutorial.Modify();  else Patches.tutorial.Restore();
     if (Config.ExtraMenu.Cost)      Patches.cost.Modify();      else Patches.cost.Restore();

@@ -79,6 +79,7 @@ Both native targets were compiled successfully with NDK r22. A complete APK and 
 tests/run-trigger-tests.sh
 tests/run-slide-fatigue-tests.sh
 tests/run-migrated-feature-tests.sh
+tests/run-esp-stability-tests.sh
 tests/run-ui-assets-tests.sh
 PHP=/path/to/php tests/run-panel-tests.sh
 python3 tests/ui_assets_panel_test.py --php /path/to/php
@@ -87,6 +88,8 @@ python3 tests/ui_assets_panel_test.py --php /path/to/php
 The panel suite includes signed PHP/C++ round trips, renewal and replay rejection, revocation, device-seat limits, concurrent login, response parsing and authorization expiry. `tests/run-panel-tests.sh --live-invalid-key` additionally checks the deployed HTTPS transport with a deliberately invalid random key.
 
 These suites cover trigger decisions and native profile rejection; pickup / fatigue restoration; hitbox geometry, ownership and callback passthrough; tier filtering and the SkinHax equipment adapter; authorization expiry and sprint metadata; media manifests and loop timing; and PHP authentication, CSRF, atomic saves and preservation of existing license data. Feature and media host tests use AddressSanitizer / UndefinedBehaviorSanitizer. Native game methods in the callback tests are fixtures, so passing them does not establish live gameplay behavior.
+
+ESP checks exercise health layout, Unicode string lifetime, bounded player snapshots, inaccessible memory, crowded-scene vertex limits and match transitions under AddressSanitizer / UndefinedBehaviorSanitizer. See [ESP stability notes](docs/ESP_STABILITY.md) for the fixes and device retest steps.
 
 On Linux with Mesa EGL / GLES development headers, a JDK JNI header, C++17 and Python Pillow:
 

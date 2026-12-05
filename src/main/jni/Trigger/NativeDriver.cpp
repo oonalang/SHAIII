@@ -5,6 +5,7 @@
 #include "NativeReadiness.h"
 #include "NativeInputStage.h"
 #include "TriggerCompatibility.h"
+#include "../Runtime/ManagedRead.h"
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -45,7 +46,7 @@ template<class Function> Function At(std::uintptr_t rva) noexcept {
 }
 template<class Value> Value Field(std::uintptr_t object, std::size_t offset) noexcept {
     Value value{};
-    std::memcpy(&value, reinterpret_cast<const void*>(object + offset), sizeof(value));
+    managed_read::Read(object, offset, value);
     return value;
 }
 using Getter = std::uintptr_t(*)(void*, Metadata);

@@ -19,6 +19,10 @@ printf '%s\n' 'Migrated blueprint catalog/equipment adapter passed'
 compile "$project_dir/tests/kill_decorations_test.cpp" "$project_dir/tests/license_gate_stub.cpp"
 run
 printf '%s\n' 'Kill cosmetic config loading and inventory restoration passed'
+compile "$project_dir/tests/recovery_timing_test.cpp" \
+    "$project_dir/src/main/jni/System/Hooks/RecoveryTiming.cpp" "$project_dir/tests/license_gate_stub.cpp"
+run
+printf '%s\n' 'Recovery duration hooks and local-player ownership passed'
 compile "$project_dir/tests/launcher_tracking_test.cpp" \
     "$project_dir/src/main/jni/System/Hooks/LauncherTracking.cpp" "$project_dir/tests/license_gate_stub.cpp"
 run

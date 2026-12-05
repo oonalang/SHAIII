@@ -1693,8 +1693,6 @@ void Init_Thread()
     Patches.jets = MemoryPatch::createWithHex("libunity.so",0x98B3308,"20 00 80 D2 C0 03 5F D6"); // public bool CanBoostSlide()
     
     // [Quality of Life]
-    Patches.revive = MemoryPatch::createWithHex("libunity.so",0xA0C0714,"00 00 80 D2 C0 03 5F D6"); // public bool get_reviveFromDeath()
-    Patches.revive = MemoryPatch::createWithHex("libunity.so",0xA0C6944,"20 00 80 D2 C0 03 5F D6"); // public float get_ReviveTime()
     Patches.chute = MemoryPatch::createWithHex("libunity.so",0x5A88C48,"00 00 80 D2 C0 03 5F D6"); // public void OpenParachute(bool isAuto)
     Patches.wing = MemoryPatch::createWithHex("libunity.so",0x557C6E0,"00 00 80 D2 C0 03 5F D6"); // public bool IsAutoOpenWingsuit()
     Patches.rpd = MemoryPatch::createWithHex("libunity.so",0xC2B7A30, "00 2C 40 BC C0 03 5F D6"); // public float get_AddHotTime()

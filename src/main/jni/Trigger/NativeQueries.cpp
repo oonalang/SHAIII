@@ -2,6 +2,7 @@
 #include "NativeProfile.h"
 #include "NativeRay.h"
 #include "TriggerGlass.h"
+#include "../Runtime/ManagedRead.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,9 +24,7 @@ Function Bind(Address base, Address rva) noexcept {
 template<class Value>
 Value Read(Address object, std::size_t offset) noexcept {
     Value value{};
-    if (object && offset <= std::numeric_limits<Address>::max() - object &&
-        sizeof(value) <= std::numeric_limits<Address>::max() - object - offset)
-        std::memcpy(&value, reinterpret_cast<const void*>(object + offset), sizeof(value));
+    managed_read::Read(object, offset, value);
     return value;
 }
 
@@ -102,12 +101,12 @@ ObjectList Vehicles(Address match) noexcept {
 }
 bool VehicleEligible(Address base, Address match, Address pawn, Address vehicle) noexcept {
     if (!vehicle || vehicle == Read<Address>(pawn, 0x348) || vehicle == Read<Address>(pawn, 0x340) ||
-        vehicle == Read<Address>(pawn, 0x350) ||
-        !Bind<bool(*)(Object, Method)>(base, 0x670D614)(reinterpret_cast<Object>(vehicle), nullptr)) return false;
+        vehicle == Read<Address>(pawn, 0x350)) return false;
     const auto info = Read<Address>(vehicle, 0x78);
     const auto playerInfo = Read<Address>(pawn, 0x78);
     const auto camp = Read<int>(info, 0x58), playerCamp = Read<int>(playerInfo, 0x58);
     if (!info || !playerInfo || (camp > 0 && camp == playerCamp)) return false;
+    if (!Bind<bool(*)(Object, Method)>(base, 0x670D614)(reinterpret_cast<Object>(vehicle), nullptr)) return false;
     const auto seats = Read<Address>(vehicle, 0x2E0);
     if (!seats) return true;
     const auto count = Read<std::uint64_t>(seats, 0x18);

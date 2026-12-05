@@ -139,16 +139,6 @@ float get_AimingTime(void *instance) {
     return orig_get_AimingTime(instance);
 }
 
-float ( *orig_get_MedicineUseTime)(void *instance);
-float get_MedicineUseTime(void *instance) {
-    if (instance != NULL) {
-        if (Config.ExtraMenu.Medicine) {
-            return 0.0001f;
-        }
-    }
-    return orig_get_MedicineUseTime(instance);
-}
-
 float ( *orig_get_EquipTime)(void *instance);
 float get_EquipTime(void *instance) {
     if (instance != NULL) {

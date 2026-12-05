@@ -151,10 +151,9 @@ static void AimControls() {
                 static const char* launcherTargets[]{"Players", "Vehicles", "Players and vehicles"};
                 Choice("Auto Track targets", Config.Aim.LauncherTargets, launcherTargets, 3);
             }
-            if (Config.Aim.LauncherTracking && !launcher_tracking::available.load())
-                ImGui::TextWrapped("%s", launcher_tracking::StatusText());
             Toggle("Fast revival", &Config.ExtraMenu.Revive);
             Toggle("Fast medicine", &Config.ExtraMenu.Medicine);
+            Toggle("Fast armor plate", &Config.ExtraMenu.FastArmorPlate);
         });
     }, [] {
         ControlCard("Assistance", [] {
@@ -207,24 +206,17 @@ static void SystemControls() {
         ControlCard("Blueprints", [] {
             Toggle("Equippable Blueprints", &Config.ExtraMenu.Blueprints);
             ImGui::Spacing();
-            ImGui::TextUnformatted("Blueprint tiers");
-            bool all = BlueprintTierFilter::GetMask() == 0;
-            if (Toggle("All blueprints", &all)) BlueprintTierFilter::SetMask(all ? 0 : BlueprintTierFilter::All);
-            const char* tierNames[]{"Mythic", "Legendary", "Epic", "Common"};
-            const std::uint32_t tierBits[]{BlueprintTierFilter::Mythic, BlueprintTierFilter::Legendary,
+            const char* tierNames[]{"All blueprints", "Mythic", "Legendary", "Epic", "Common"};
+            const std::uint32_t tierBits[]{0, BlueprintTierFilter::Mythic, BlueprintTierFilter::Legendary,
                 BlueprintTierFilter::Epic, BlueprintTierFilter::Common};
-            for (int i = 0; i < 4; ++i) {
-                bool selected = BlueprintTierFilter::HasSelection(tierBits[i]);
-                if (Toggle(tierNames[i], &selected)) BlueprintTierFilter::Toggle(tierBits[i]);
-            }
+            auto mask = BlueprintTierFilter::GetMask();
+            const auto preview = BlueprintTierFilter::Preview();
+            Choice("Blueprint tiers", mask, tierNames, 5, tierBits, preview.c_str());
+            if (mask != BlueprintTierFilter::GetMask()) BlueprintTierFilter::SetMask(mask);
         });
     }, [] {
         ControlCard("Workspace", [] {
-            Toggle("Show floating control", &showFloatingIcon);
             Color("Interface accent", menu);
-            if (Button("About")) Page = 7;
-            ImGui::SameLine();
-            if (Button("Build")) Page = 8;
         });
         ControlCard("Performance", [] {
             Toggle("Anti FPS drop", &checkboxStates["anti"]);

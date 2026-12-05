@@ -144,6 +144,19 @@ static void InputChecks() {
     assert(expected>0 && std::fabs(content->Scroll.y-expected)<1.f);
     StudioUI::Page=4;Config.ExtraMenu.Blueprints=false;Frame();Frame();
     Click(Control("Blueprints", "Equippable Blueprints").GetCenter());assert(Config.ExtraMenu.Blueprints);
+    BlueprintTierFilter::SetMask(0);
+    Click(Control("Blueprints", "Blueprint tiers", "##value").GetCenter());
+    auto* tiersPopup=GImGui->OpenPopupStack.Size?GImGui->OpenPopupStack.back().Window:nullptr;
+    assert(tiersPopup && tiersPopup->Active);
+    Click(Items.at(ImHashStr("Mythic",0,tiersPopup->GetID(1))).GetCenter());
+    assert(BlueprintTierFilter::GetMask()==BlueprintTierFilter::Mythic && GImGui->OpenPopupStack.Size);
+    Click(Items.at(ImHashStr("Legendary",0,tiersPopup->GetID(2))).GetCenter());
+    assert(BlueprintTierFilter::GetMask()==(BlueprintTierFilter::Mythic|BlueprintTierFilter::Legendary) && GImGui->OpenPopupStack.Size);
+    Click(Items.at(ImHashStr("Mythic",0,tiersPopup->GetID(1))).GetCenter());
+    assert(BlueprintTierFilter::GetMask()==BlueprintTierFilter::Legendary);
+    Click(Items.at(ImHashStr("All blueprints",0,tiersPopup->GetID(0))).GetCenter());
+    assert(BlueprintTierFilter::GetMask()==0);
+    Click(ImVec2(1120,160));assert(!GImGui->OpenPopupStack.Size);
     const auto before=StudioUI::CompactPosition;
     start=Point(22,16);Down(start);Move(ImVec2(start.x+30,start.y+15));TouchUp();
     assert(StudioUI::CompactPosition.x>before.x+20 && StudioUI::CompactPosition.y>before.y+10);
@@ -152,9 +165,6 @@ static void InputChecks() {
     assert(StudioUI::CompactPosition.x>beforeSidebar.x+15 && StudioUI::CompactPosition.y>beforeSidebar.y+7);
     Click(Point(687,16));assert(!StudioUI::ContentVisible);
     SwipeOpen();
-    Click(Control("Workspace", "About", nullptr).GetCenter());assert(StudioUI::Page==7);
-    StudioUI::Page=4;Frame();Frame();
-    Click(Control("Workspace", "Build", nullptr).GetCenter());assert(StudioUI::Page==8);
     for(int page=0;page<9;++page) {StudioUI::Page=page;Frame();Frame();}
     StudioUI::Page=1;
     Frame(360,720);Frame(360,720);

@@ -500,6 +500,7 @@ struct sConfig {
         bool HighFPS; // Added Ultra Frame Rate toggle
 		bool Revive;
 		bool Medicine;
+        bool FastArmorPlate;
     };
     sExtraMenu ExtraMenu{0};
     
