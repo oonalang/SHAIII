@@ -293,8 +293,12 @@ void Update(bool hit,bool red,bool authorized) noexcept {
     const bool requested=red && authorized && license::Allows(license::Capability::Features);
     const bool previous=redApplied.load(std::memory_order_acquire);
     if (requested!=previous) {
-        if (requested?eyePatch.Modify():eyePatch.Restore())
+        const bool changed=requested?eyePatch.Modify():eyePatch.Restore();
+        if (changed) {
+            auto* address=reinterpret_cast<char*>(eyePatch.get_TargetAddress());
+            __builtin___clear_cache(address,address+eyePatch.get_PatchSize());
             redApplied.store(requested,std::memory_order_release);
+        }
     }
 }
 }

@@ -98,6 +98,9 @@ static void InputChecks() {
     StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);Frame();Frame();
     const int pages[]{6,0,1,2,3,5,4};
     for(int i=0;i<7;++i) {Click(Point(22,57+i*39));assert(StudioUI::Page==pages[i]);}
+    StudioUI::Page=0;Config.ExtraMenu.Red=false;Frame();Frame();
+    Click(Control("Visibility", "Red Wallhack").GetCenter());assert(Config.ExtraMenu.Red);
+    Click(Control("Visibility", "Red Wallhack").GetCenter());assert(!Config.ExtraMenu.Red);
     StudioUI::Page=1;Config.ExtraMenu.NoCrouch=false;Config.ExtraMenu.NoSprintFire=false;Frame();Frame();
     const auto movement = Control("Movement", "No Crouch");
     const auto pickup = Control("Pickup", "Fast Pickup");
@@ -133,6 +136,8 @@ static void InputChecks() {
     Config.Aim.LauncherTargets = 2;
     Click(Control("Additional controls", "Auto Track").GetCenter());assert(!Config.Aim.LauncherTracking);
     StudioUI::Page=3;Config.ExtraMenu.Hit=false;Frame();Frame();
+    Click(Control("Hitbox", "Hitbox").GetCenter());assert(Config.ExtraMenu.Hit);
+    Click(Control("Hitbox", "Hitbox").GetCenter());assert(!Config.ExtraMenu.Hit);
     const bool recoil = Config.ExtraMenu.Recoil;
     start=Control("Weapon handling", "No recoil").GetCenter();
     Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(80)));TouchUp();
