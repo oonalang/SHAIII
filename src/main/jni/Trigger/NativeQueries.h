@@ -16,8 +16,6 @@ std::uintptr_t NativeAutoTrackTarget(const AutoTrackContext& context) noexcept;
 
 
 
-bool BuildNativeRay(std::uintptr_t base, ViewRay& ray,
-                    float& normalizedX, float& normalizedY, bool sampleViewport = true) noexcept;
 bool NativeEnemyAlive(std::uintptr_t match, std::uintptr_t target) noexcept;
 bool NativePawnPoint(std::uintptr_t base, std::uintptr_t pawn, Point3& point) noexcept;
 std::uintptr_t NativeEnemyInFov(std::uintptr_t base, std::uintptr_t match,
@@ -31,19 +29,4 @@ bool NativeLauncherTargetPoint(std::uintptr_t base, std::uintptr_t match,
 
 
 
-class NativeTargetQueries final : public TargetQueries {
-public:
-    NativeTargetQueries(std::uintptr_t base, std::uintptr_t match,
-                        std::uintptr_t pawn) noexcept
-        : base_(base), match_(match), pawn_(pawn) {}
-
-    bool TraceBody(const ContextIdentity&, const ViewRay&, BodyHit&) noexcept override;
-    Occlusion CheckWorld(const ContextIdentity&, const ViewRay&, const BodyHit&) noexcept override;
-    Occlusion CheckSmoke(const ContextIdentity&, const ViewRay&, const BodyHit&) noexcept override;
-
-private:
-    std::uintptr_t base_;
-    std::uintptr_t match_;
-    std::uintptr_t pawn_;
-};
 }

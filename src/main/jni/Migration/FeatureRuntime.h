@@ -1,7 +1,6 @@
 #pragma once
 #include "AccessBridge.h"
 #include "../Trigger/NativeProfile.h"
-#include "../Trigger/NativeDriver.h"
 #include "../Trigger/TriggerRuntime.h"
 #include "../System/Hooks/Pickup.h"
 #include "../System/Hooks/Hitbox.h"

@@ -135,7 +135,6 @@ static void AimControls() {
     ControlColumns([] {
         ControlCard("Crosshair", [] {
             auto settings = PhantomTrigger::GetSettings();
-            settings.enabled = false;
             Toggle("Crosshair", &settings.showDot);
             if (settings.showDot) CrosshairControls();
             PhantomTrigger::SetSettings(settings);

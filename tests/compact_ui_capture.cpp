@@ -120,7 +120,6 @@ static void InputChecks() {
     Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(70)));TouchUp();
     assert(Config.ExtraMenu.PickupRange==range);
     StudioUI::Page=2;PhantomTrigger::SetSettings({});Frame();Frame();
-    assert(!PhantomTrigger::GetSettings().enabled);
     Config.Aim.LauncherTracking = false;
     Click(Control("Additional controls", "Auto Track").GetCenter());assert(Config.Aim.LauncherTracking);
     Click(Control("Additional controls", "Auto Track targets", "##value").GetCenter());

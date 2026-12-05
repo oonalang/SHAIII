@@ -1,4 +1,3 @@
-#include "../../Trigger/NativeDriver.h"
 #pragma once
 #include "FTools/Iconcpp.h"
 #include "FTools/Font.h"
@@ -226,13 +225,13 @@ void WeaponFireComponent_Instant_CreateBulletLine(uintptr_t thiz, Vector3 startP
                             auto m_HeadBone = * (Transform * *)(Target + Class_Pawn__m_HeadBone);
 
                             if (!m_HeadBone)
-                                oWeaponFireComponent_Instant_CreateBulletLine(thiz, startPos, dir, isDualFire); PhantomTrigger::NotifyNativeShot(thiz); return;
+                                oWeaponFireComponent_Instant_CreateBulletLine(thiz, startPos, dir, isDualFire); return;
                             targetPos = m_HeadBone->get_position();
                         }
                         if (Config.Aim.Target == EAimTarget::Chests) {
                             auto m_HeadBone = * (Transform * *)(Target + Class_Pawn__m_HeadBone);
                             if (!m_HeadBone)
-                                oWeaponFireComponent_Instant_CreateBulletLine(thiz, startPos, dir, isDualFire); PhantomTrigger::NotifyNativeShot(thiz); return;
+                                oWeaponFireComponent_Instant_CreateBulletLine(thiz, startPos, dir, isDualFire); return;
                             targetPos = m_HeadBone->get_position();
                             targetPos.y -= 0.2f;
                         }
@@ -240,7 +239,7 @@ void WeaponFireComponent_Instant_CreateBulletLine(uintptr_t thiz, Vector3 startP
                         if (Config.Aim.Target == EAimTarget::Body) {
                             auto m_HeadBone = * (Transform * *)(Target + Class_Pawn__m_HeadBone);
                             if (!m_HeadBone)
-                                oWeaponFireComponent_Instant_CreateBulletLine(thiz, startPos, dir, isDualFire); PhantomTrigger::NotifyNativeShot(thiz); return;
+                                oWeaponFireComponent_Instant_CreateBulletLine(thiz, startPos, dir, isDualFire); return;
                             targetPos = m_HeadBone->get_position();
                             targetPos.y -= 0.4f;
                         }
@@ -257,7 +256,7 @@ void WeaponFireComponent_Instant_CreateBulletLine(uintptr_t thiz, Vector3 startP
             }
         }
     }
-    oWeaponFireComponent_Instant_CreateBulletLine(thiz, startPos, dir, isDualFire); PhantomTrigger::NotifyNativeShot(thiz); return;
+    oWeaponFireComponent_Instant_CreateBulletLine(thiz, startPos, dir, isDualFire); return;
 }
 
 void ( * oCreateBulletProjectile)(void * thiz, Vector3 startPos, Vector3 dir, void * weaponImpact, int itemID, int flySmokeAssetID, bool enableVirtualStartPos, Vector3 virtualStartPos);
@@ -290,13 +289,13 @@ void CreateBulletProjectile(void * thiz, Vector3 startPos, Vector3 dir, void * w
                         if (Config.Aim.Target == EAimTarget::Heads) {
                             auto m_HeadBone = * (Transform * *)(Target + Class_Pawn__m_HeadBone);
                             if (!m_HeadBone)
-                                oCreateBulletProjectile(thiz, startPos, dir, weaponImpact, itemID, flySmokeAssetID, enableVirtualStartPos, virtualStartPos); PhantomTrigger::NotifyNativeShot(reinterpret_cast<uintptr_t>(thiz)); return;
+                                oCreateBulletProjectile(thiz, startPos, dir, weaponImpact, itemID, flySmokeAssetID, enableVirtualStartPos, virtualStartPos); return;
                             targetPos = m_HeadBone->get_position();
                         }
                         if (Config.Aim.Target == EAimTarget::Chests) {
                             auto m_HeadBone = * (Transform * *)(Target + Class_Pawn__m_HeadBone);
                             if (!m_HeadBone)
-                                oCreateBulletProjectile(thiz, startPos, dir, weaponImpact, itemID, flySmokeAssetID, enableVirtualStartPos, virtualStartPos); PhantomTrigger::NotifyNativeShot(reinterpret_cast<uintptr_t>(thiz)); return;
+                                oCreateBulletProjectile(thiz, startPos, dir, weaponImpact, itemID, flySmokeAssetID, enableVirtualStartPos, virtualStartPos); return;
                             targetPos = m_HeadBone->get_position();
                             targetPos.y -= 0.2f;
                         }
@@ -304,7 +303,7 @@ void CreateBulletProjectile(void * thiz, Vector3 startPos, Vector3 dir, void * w
                         if (Config.Aim.Target == EAimTarget::Body) {
                             auto m_HeadBone = * (Transform * *)(Target + Class_Pawn__m_HeadBone);
                             if (!m_HeadBone)
-                                oCreateBulletProjectile(thiz, startPos, dir, weaponImpact, itemID, flySmokeAssetID, enableVirtualStartPos, virtualStartPos); PhantomTrigger::NotifyNativeShot(reinterpret_cast<uintptr_t>(thiz)); return;
+                                oCreateBulletProjectile(thiz, startPos, dir, weaponImpact, itemID, flySmokeAssetID, enableVirtualStartPos, virtualStartPos); return;
                             targetPos = m_HeadBone->get_position();
                             targetPos.y -= 0.4f;
                         }
@@ -321,7 +320,7 @@ void CreateBulletProjectile(void * thiz, Vector3 startPos, Vector3 dir, void * w
             }
         }
     }
-    oCreateBulletProjectile(thiz, startPos, dir, weaponImpact, itemID, flySmokeAssetID, enableVirtualStartPos, virtualStartPos); PhantomTrigger::NotifyNativeShot(reinterpret_cast<uintptr_t>(thiz)); return;
+    oCreateBulletProjectile(thiz, startPos, dir, weaponImpact, itemID, flySmokeAssetID, enableVirtualStartPos, virtualStartPos); return;
 }
 
 bool isOutsideScreen(ImVec2 pos, ImVec2 screen) {
