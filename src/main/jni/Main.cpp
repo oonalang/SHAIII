@@ -1539,30 +1539,28 @@ if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosit
     Vector3 mousePos = Input_get_mousePosition(Config.ImGuiMenu.thiz);
     ImVec2 mappedPos(mousePos.x, screenHeight - mousePos.y);
 
+    io->AddMousePosEvent(mappedPos.x,mappedPos.y);
     switch (t0.m_Phase) {
         case TouchPhase::Began:
         case TouchPhase::Stationary:
-            io->MouseDown[0] = true;
-            io->MousePos = mappedPos;
-            break;
         case TouchPhase::Moved:
-            io->MousePos = mappedPos;
+            io->AddMouseButtonEvent(0,true);
             break;
         case TouchPhase::Canceled:
             custom::touch::Cancel();
             ImGui::ClearActiveID();
-            io->MouseDown[0] = false;
+            io->AddMouseButtonEvent(0,false);
             Config.ImGuiMenu.clearMousePos = true;
             break;
         case TouchPhase::Ended:
-            io->MouseDown[0] = false;
+            io->AddMouseButtonEvent(0,false);
             Config.ImGuiMenu.clearMousePos = true;
             break;
         default:
             break;
     }
 } else if (Input_get_touchCount) {
-    io->MouseDown[0] = false;
+    io->AddMouseButtonEvent(0,false);
 }
 
 
@@ -1654,7 +1652,6 @@ void Init_Thread()
 	patchOffset("libunity.so", 0x8847A40,"20 00 80 D2 C0 03 5F D6", checkboxStates["anti"]);
 	
 	
-	patchOffset("libunity.so", 0x548A67C, "1F 20 03 D5", checkboxStates["wallhack"]);
 	
 	//UNLI AMMO
 	patchOffset("libunity.so", 0x6AE86E0, "00 00 80 52 C0 03 5F D6", checkboxStates["AMMO"]);

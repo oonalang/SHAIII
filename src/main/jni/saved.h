@@ -141,7 +141,7 @@ void saveAllConfig() {
     config.Rpd = Config.ExtraMenu.Rpd;
     config.Range = Config.ExtraMenu.Range;
     config.AutoSnipe = Config.ExtraMenu.AutoSnipe;
-    config.Hit = Config.ExtraMenu.Hit;
+    config.Hit = false;
     config.Auto = Config.ExtraMenu.Auto;
     config.Fire = Config.ExtraMenu.Fire;
 
@@ -156,7 +156,7 @@ void saveAllConfig() {
     config.JumpMultiplier = jumpHeightMultiplier;
     config.Spectate = Config.ExtraMenu.Spectate;
     config.Outline = Config.ExtraMenu.Outline;
-    config.WallHack = Config.ExtraMenu.WallHack;
+    config.WallHack = false;
     config.Red = Config.ExtraMenu.Red;
     config.JetJ = Config.ExtraMenu.JetJ;
     config.JetS = Config.ExtraMenu.JetS;
@@ -246,7 +246,7 @@ bool loadAllConfig() {
         Config.ExtraMenu.Rpd = config.Rpd;
         Config.ExtraMenu.Range = config.Range;
         Config.ExtraMenu.AutoSnipe = config.AutoSnipe;
-        Config.ExtraMenu.Hit = config.Hit;
+        Config.ExtraMenu.Hit = false;
         Config.ExtraMenu.Auto = config.Auto;
         Config.ExtraMenu.Fire = config.Fire;
 
@@ -264,7 +264,7 @@ bool loadAllConfig() {
         jumpHeightMultiplier = config.JumpMultiplier;
         Config.ExtraMenu.Spectate = config.Spectate;
         Config.ExtraMenu.Outline = config.Outline;
-        Config.ExtraMenu.WallHack = config.WallHack;
+        Config.ExtraMenu.WallHack = false;
         Config.ExtraMenu.Red = config.Red;
         Config.ExtraMenu.JetJ = config.JetJ;
         Config.ExtraMenu.JetS = config.JetS;

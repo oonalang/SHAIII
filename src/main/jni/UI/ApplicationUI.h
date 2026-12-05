@@ -54,7 +54,6 @@ static void Visuals() {
     }, [] {
         ControlCard("Visibility", [] {
             Toggle("Spectate without delay", &Config.ExtraMenu.Spectate);
-            Toggle("Wallhack glow", &checkboxStates["wallhack"]);
             Toggle("Multiplayer radar", &Config.ExtraMenu.Radar1);
             Toggle("Royale tags", &checkboxStates["BRTAGS"]);
         });
@@ -81,10 +80,6 @@ static void Movement() {
     ControlColumns([] {
         ControlCard("Movement", [] {
             Toggle("No Crouch", &Config.ExtraMenu.NoCrouch);
-            Toggle("No Sprint Fire Delay", &Config.ExtraMenu.NoSprintFire);
-            ImGui::BeginDisabled(!slide_fatigue::available.load());
-            Toggle("No Slide Fatigue", &Config.ExtraMenu.NoSlideFatigue);
-            ImGui::EndDisabled();
             if (Toggle("Long slide", &SlideTackle)) SlideShow = SlideTackle;
             if (SlideShow) Slider("Slide range", &SlideRange, 0, 30);
             if (Toggle("High jump", &isJumpAdjustmentEnabled) && !isJumpAdjustmentEnabled) jumpHeightMultiplier = 1;
@@ -132,13 +127,9 @@ static void CrosshairControls() {
 
 static void AimControls() {
     ControlColumns([] {
-        ControlCard("Triggerbot", [] {
+        ControlCard("Crosshair", [] {
             auto settings = PhantomTrigger::GetSettings();
-            Toggle("Triggerbot", &settings.enabled);
-            static const char* modes[]{"Both", "ADS Only"};
-            int mode = settings.mode == PhantomTrigger::Mode::ADSOnly ? 1 : 0;
-            Choice("Triggerbot Mode", mode, modes, 2);
-            settings.mode = mode ? PhantomTrigger::Mode::ADSOnly : PhantomTrigger::Mode::Both;
+            settings.enabled = false;
             Toggle("Crosshair", &settings.showDot);
             if (settings.showDot) CrosshairControls();
             PhantomTrigger::SetSettings(settings);
@@ -186,10 +177,6 @@ static void MemoryControls() {
             Toggle("Quick firing", &Config.ExtraMenu.Auto);
         });
     }, [] {
-        ControlCard("Hitbox", [] {
-            Toggle("Adjustable Hitbox", &Config.ExtraMenu.Hit);
-            if (Config.ExtraMenu.Hit) Slider("Hitbox Size", &Config.ExtraMenu.HitboxScale, 1.f, 5.f, "%.2fx");
-        });
         ControlCard("Movement and items", [] {
             Toggle("Jet boost + slide", &Config.ExtraMenu.JetS);
             Toggle("Long execute", &isExecute);
@@ -206,17 +193,6 @@ static void SystemControls() {
     ControlColumns([] {
         ControlCard("Blueprints", [] {
             Toggle("Equippable Blueprints", &Config.ExtraMenu.Blueprints);
-            ImGui::Spacing();
-            ImGui::TextUnformatted("Blueprint tiers");
-            bool all = BlueprintTierFilter::GetMask() == 0;
-            if (Toggle("All blueprints", &all)) BlueprintTierFilter::SetMask(all ? 0 : BlueprintTierFilter::All);
-            const char* tierNames[]{"Mythic", "Legendary", "Epic", "Common"};
-            const std::uint32_t tierBits[]{BlueprintTierFilter::Mythic, BlueprintTierFilter::Legendary,
-                BlueprintTierFilter::Epic, BlueprintTierFilter::Common};
-            for (int i = 0; i < 4; ++i) {
-                bool selected = BlueprintTierFilter::HasSelection(tierBits[i]);
-                if (Toggle(tierNames[i], &selected)) BlueprintTierFilter::Toggle(tierBits[i]);
-            }
         });
     }, [] {
         ControlCard("Workspace", [] {
@@ -423,7 +399,7 @@ static void HomeTab() {
                 ImGui::Text("Expires %s", formatted);
             }
 #endif
-            ImGui::TextWrapped("Drag the video tile to move the panel.");
+            ImGui::TextWrapped("Drag the logo, brand name or empty sidebar space to move the panel.");
         });
         ControlCard("Quick access", [] {
             const char* labels[]{"Visuals", "Movement", "Aim", "Memory", "Skins", "Settings"};

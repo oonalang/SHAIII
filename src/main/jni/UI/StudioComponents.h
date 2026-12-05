@@ -53,13 +53,13 @@ struct Theme {
         ImGuiStyle style;
         ImGui::StyleColorsDark(&style);
         style.WindowPadding=ImVec2(10,8);
-        style.FramePadding=ImVec2(8,4);
-        style.ItemSpacing=ImVec2(8,5);
+        style.FramePadding=ImVec2(8,6);
+        style.ItemSpacing=ImVec2(8,6);
         style.ItemInnerSpacing=ImVec2(8,6);
         style.CellPadding=ImVec2(8,4);
         style.WindowRounding=18; style.ChildRounding=14;
         style.FrameRounding=9; style.PopupRounding=12;
-        style.ScrollbarSize=5; style.ScrollbarRounding=8;
+        style.ScrollbarSize=9; style.ScrollbarRounding=8;
         style.GrabMinSize=12; style.GrabRounding=12;
         style.WindowBorderSize=0; style.ChildBorderSize=1;
         style.WindowMenuButtonPosition=ImGuiDir_None;
@@ -70,24 +70,24 @@ struct Theme {
         c[ImGuiCol_TextDisabled]=ImVec4(.52f,.57f,.70f,1.f);
         c[ImGuiCol_WindowBg]=ImVec4(.065f,.075f,.095f,.45f);
         c[ImGuiCol_ChildBg]=ImVec4(0,0,0,0);
-        c[ImGuiCol_PopupBg]=ImVec4(.035f,.045f,.095f,.99f);
-        c[ImGuiCol_Border]=ImVec4(.34f,.32f,.72f,.50f);
-        c[ImGuiCol_FrameBg]=ImVec4(.065f,.085f,.16f,1.f);
-        c[ImGuiCol_FrameBgHovered]=ImVec4(.11f,.12f,.25f,1.f);
-        c[ImGuiCol_FrameBgActive]=ImVec4(.16f,.14f,.34f,1.f);
+        c[ImGuiCol_PopupBg]=ImVec4(.07f,.08f,.10f,1.f);
+        c[ImGuiCol_Border]=ImVec4(.45f,.48f,.54f,.28f);
+        c[ImGuiCol_FrameBg]=ImVec4(.11f,.12f,.15f,1.f);
+        c[ImGuiCol_FrameBgHovered]=ImVec4(.17f,.18f,.22f,1.f);
+        c[ImGuiCol_FrameBgActive]=ImVec4(.21f,.23f,.28f,1.f);
         c[ImGuiCol_Button]=ImVec4(.075f,.09f,.18f,1.f);
         c[ImGuiCol_ButtonHovered]=ImVec4(.15f,.13f,.34f,1.f);
         c[ImGuiCol_ButtonActive]=ImVec4(.39f,.31f,1.f,.85f);
-        c[ImGuiCol_Header]=ImVec4(.12f,.12f,.27f,1.f);
-        c[ImGuiCol_HeaderHovered]=ImVec4(.20f,.17f,.43f,1.f);
-        c[ImGuiCol_HeaderActive]=ImVec4(.39f,.31f,1.f,.75f);
+        c[ImGuiCol_Header]=ImVec4(.15f,.17f,.21f,1.f);
+        c[ImGuiCol_HeaderHovered]=ImVec4(.22f,.24f,.29f,1.f);
+        c[ImGuiCol_HeaderActive]=ImVec4(.29f,.31f,.36f,1.f);
         c[ImGuiCol_CheckMark]=a; c[ImGuiCol_SliderGrab]=a;
         c[ImGuiCol_SliderGrabActive]=ImVec4(.65f,.58f,1.f,1.f); c[ImGuiCol_NavHighlight]=ImVec4(.65f,.58f,1.f,1.f);
         c[ImGuiCol_TextSelectedBg]=ImVec4(a.x,a.y,a.z,.42f);
         c[ImGuiCol_ScrollbarBg]=ImVec4(.02f,.025f,.06f,.8f);
-        c[ImGuiCol_ScrollbarGrab]=ImVec4(.31f,.28f,.68f,.65f);
-        c[ImGuiCol_ScrollbarGrabHovered]=ImVec4(.48f,.40f,.92f,.85f);
-        c[ImGuiCol_ScrollbarGrabActive]=ImVec4(.58f,.50f,1.f,1.f);
+        c[ImGuiCol_ScrollbarGrab]=ImVec4(.55f,.59f,.65f,.70f);
+        c[ImGuiCol_ScrollbarGrabHovered]=ImVec4(.66f,.70f,.76f,.85f);
+        c[ImGuiCol_ScrollbarGrabActive]=a;
         style.ScaleAllSizes(Scale);
         ImGui::GetStyle()=style;
         ImGui::PushFont(BodyFont);
@@ -188,7 +188,7 @@ template<class Render> static void ControlCard(const char* title, Render render)
     ImDrawListSplitter layers;
     layers.Split(draw, 2);
     layers.SetCurrentChannel(draw, 1);
-    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, V(12, 9));
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, V(9, 8));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, V(7, 3));
     const bool visible = ImGui::BeginTable("##card", 1,
         ImGuiTableFlags_PadOuterX | ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings);
@@ -204,8 +204,8 @@ template<class Render> static void ControlCard(const char* title, Render render)
     if (visible) {
         const auto lo = ImGui::GetItemRectMin();
         const auto hi = ImGui::GetItemRectMax();
-        draw->AddRectFilled(lo, hi, IM_COL32(15, 22, 33, 164), S(11));
-        draw->AddRect(lo, hi, IM_COL32(174, 196, 230, 40), S(11));
+        draw->AddRectFilled(lo, hi, IM_COL32(15, 19, 25, 190), S(9));
+        draw->AddRect(lo, hi, IM_COL32(174, 196, 230, 28), S(9));
     }
     layers.Merge(draw);
     ImGui::Dummy(V(0, 3));
@@ -266,11 +266,62 @@ static bool Slider(const char* label,float* value,float low,float high,const cha
     ImGui::PopID();return changed;
 }
 template<class Enum> static void Choice(const char* label,Enum& value,const char* const* items,int count) {
+    if(!items || count<=0) return;
     ImGui::PushID(label);
-    Text(ImGui::GetWindowDrawList(),ImGui::GetCursorScreenPos(),13,Muted(),label);
-    ImGui::Dummy(V(0,18));ImGui::SetNextItemWidth(-1);
-    int selected=static_cast<int>(value);
-    if(ImGui::Combo("##value",&selected,items,count)) value=static_cast<Enum>(selected);
+    const auto p=ImGui::GetCursorScreenPos();
+    Text(ImGui::GetWindowDrawList(),p,13,Muted(),label);
+    ImGui::Dummy(V(0,18));
+    const float width=std::max(1.f,ImGui::GetContentRegionAvail().x);
+    const int selected=static_cast<int>(value);
+    const auto at=ImGui::GetCursorScreenPos();
+    const ImVec2 bounds(width,S(32));
+    if(Tap("##value",bounds)) ImGui::OpenPopup("##choices");
+    const bool hovered=ImGui::IsItemHovered();
+    const bool open=ImGui::IsPopupOpen("##choices");
+    auto* draw=ImGui::GetWindowDrawList();
+    if(ImGui::IsItemVisible()) {
+        draw->AddRectFilled(at,Add(at,bounds),hovered||open?IM_COL32(38,42,50,255):IM_COL32(25,29,36,255),S(7));
+        draw->AddRect(at,Add(at,bounds),open?Accent():IM_COL32(140,150,165,75),S(7));
+        draw->PushClipRect(Add(at,V(6,0)),ImVec2(at.x+width-S(22),at.y+bounds.y),true);
+        Text(draw,Add(at,V(8,8)),14,Ink(),selected>=0&&selected<count?items[selected]:"Select");
+        draw->PopClipRect();
+        const ImVec2 center(at.x+width-S(12),at.y+bounds.y*.5f);
+        draw->AddLine(Add(center,V(-3,-2)),Add(center,V(0,2)),Muted(),S(1.3f));
+        draw->AddLine(Add(center,V(0,2)),Add(center,V(3,-2)),Muted(),S(1.3f));
+    }
+    if(open) {
+        const auto display=UsableDisplaySize();
+        const float gap=S(4),padding=S(6),row=S(32);
+        const float below=std::max(0.f,display.y-at.y-bounds.y-gap-S(4));
+        const float above=std::max(0.f,at.y-gap-S(4));
+        const float desired=count*(row+S(3))+padding*2;
+        const bool down=below>=desired || below>=above;
+        const float room=std::max(below,above);
+        const float height=std::min(desired,std::max(1.f,std::min(room,S(240))));
+        const float popupWidth=std::min(std::max(width,S(128)),std::max(1.f,display.x-S(8)));
+        const float x=Clamp(at.x,S(4),std::max(S(4),display.x-popupWidth-S(4)));
+        const float y=Clamp(down?at.y+bounds.y+gap:at.y-gap-height,S(4),std::max(S(4),display.y-height-S(4)));
+        ImGui::SetNextWindowPos(ImVec2(x,y));
+        ImGui::SetNextWindowSize(ImVec2(popupWidth,height));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,V(6,6));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,V(0,3));
+        if(ImGui::BeginPopup("##choices",ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings)) {
+            ImGui::SetWindowFontScale(Scale);
+            for(int i=0;i<count;++i) {
+                ImGui::PushID(i);
+                const bool active=i==selected;
+                const bool pressed=ImGui::Selectable(items[i],active,ImGuiSelectableFlags_DontClosePopups,ImVec2(0,row));
+                if(pressed && (!custom::touch::Applies() || custom::touch::Tap())) {
+                    value=static_cast<Enum>(i);
+                    ImGui::CloseCurrentPopup();
+                }
+                if(active && ImGui::IsWindowAppearing()) ImGui::SetItemDefaultFocus();
+                ImGui::PopID();
+            }
+            ImGui::EndPopup();
+        }
+        ImGui::PopStyleVar(2);
+    }
     ImGui::PopID();
 }
 static void Color(const char* label,float* value) {

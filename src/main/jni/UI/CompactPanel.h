@@ -53,6 +53,17 @@ static void VerticalBrand(ImDrawList* draw,ImVec2 pos,ImVec2 size,float rail) {
         point=ImVec2(origin.x+delta.y-measured.y*.5f,origin.y-delta.x);
     }
 }
+static void MoveGrip(const char* id, ImVec2 at, ImVec2 bounds) {
+    if (bounds.x <= 0 || bounds.y <= 0) return;
+    static ImVec2 anchor;
+    ImGui::SetCursorScreenPos(at);
+    ImGui::InvisibleButton(id,bounds,ImGuiButtonFlags_MouseButtonLeft);
+    if (ImGui::IsItemActivated()) anchor=CompactPosition;
+    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(0,S(3))) {
+        const auto& io=ImGui::GetIO();
+        if(ImGui::IsMousePosValid()) CompactPosition=Add(anchor,io.MousePos-io.MouseClickedPos[0]);
+    }
+}
 static void CompactPanel() {
     const auto display=UsableDisplaySize();
     const ImVec2 size(std::min(S(704),display.x-S(20)),std::min(S(440),display.y-S(20)));
@@ -75,7 +86,7 @@ static void CompactPanel() {
         if(remaining==0) CompactRevealStart=-1;
     }
     ImGui::SetNextWindowPos(panelPosition);ImGui::SetNextWindowSize(size);
-    ImGui::Begin("##shai_panel",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoMove);
+    ImGui::Begin("##shai_panel",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::SetWindowFontScale(Scale);
     const auto pos=ImGui::GetWindowPos();auto* draw=ImGui::GetWindowDrawList();
     const float rail=S(44),header=S(34),pad=S(8);
@@ -85,11 +96,7 @@ static void CompactPanel() {
     draw->AddLine(ImVec2(pos.x+rail,pos.y+header),ImVec2(pos.x+size.x,pos.y+header),IM_COL32(220,230,255,24));
     const ImVec2 badge=Add(pos,V(6,4)),badgeSize=V(32,26);
     shai::Logo(draw,badge,Add(badge,badgeSize),S(6));
-    ImGui::SetCursorScreenPos(badge);Tap("##move_panel",badgeSize);
-    if(ImGui::IsItemActive() && ImGui::IsMouseDragging(0,S(3))) {
-        const auto delta=ImGui::GetIO().MouseDelta;CompactPosition=Add(CompactPosition,delta);
-    }
-    if(ImGui::IsItemHovered()) ImGui::SetTooltip("Drag to move");
+    MoveGrip("##move_panel",pos,ImVec2(rail,header));
     const int order[]{6,0,1,2,3,5,4};
     const float row=Clamp((size.y-header-S(90))/7.f,S(6),S(39));
     for(int i=0;i<7;++i) {
@@ -105,6 +112,8 @@ static void CompactPanel() {
         if(hovered) ImGui::SetTooltip("%s",Pages[page]);
         ImGui::PopID();
     }
+    const float gripTop=header+S(5)+7*row;
+    MoveGrip("##sidebar_grip",ImVec2(pos.x,pos.y+gripTop),ImVec2(rail,std::max(0.f,size.y-gripTop)));
     VerticalBrand(draw,pos,size,rail);
     Text(draw,ImVec2(pos.x+rail+pad,pos.y+S(8)),14,Ink(),Pages[Page],0,true);
     ImGui::SetCursorScreenPos(ImVec2(pos.x+size.x-S(30),pos.y+S(3)));
@@ -116,7 +125,7 @@ static void CompactPanel() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,V(3,3));
     ImGui::PushID(Page);
     ImGui::BeginChild("##compact_content",ImVec2(size.x-rail-pad*2,size.y-header-pad*2),false,
-        ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_AlwaysUseWindowPadding);
+        ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_AlwaysUseWindowPadding);
     DrawPage();
     ImGui::EndChild();ImGui::PopID();ImGui::PopStyleVar();
     ImGui::End();

@@ -48,6 +48,10 @@ inline void Update() {
         }
     }
     if(!gesture.active) return;
+    if(gesture.scroll && g.ActiveId==ImGui::GetWindowScrollbarID(gesture.scroll,ImGuiAxis_Y)) {
+        gesture.active=false;
+        return;
+    }
     if(io.MousePos.x>-10000.f && io.MousePos.y>-10000.f) gesture.last=io.MousePos;
     const ImVec2 delta=gesture.last-gesture.start;
     const float threshold=ImMax(7.f,g.IO.MouseDragThreshold);
