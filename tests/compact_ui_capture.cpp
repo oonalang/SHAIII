@@ -122,7 +122,7 @@ static void InputChecks() {
     Config.Aim.LauncherTracking = false;
     Click(Control("Additional controls", "Auto Track").GetCenter());assert(Config.Aim.LauncherTracking);
     Click(Control("Additional controls", "Auto Track targets", "##value").GetCenter());
-    auto* launcherPopup = ImGui::FindWindowByName("##Combo_00");
+    auto* launcherPopup = GImGui->OpenPopupStack.Size ? GImGui->OpenPopupStack.back().Window : nullptr;
     assert(launcherPopup && launcherPopup->Active);
     Click(Items.at(ImHashStr("Vehicles", 0, launcherPopup->GetID(1))).GetCenter());
     assert(Config.Aim.LauncherTargets == 1);
@@ -147,6 +147,9 @@ static void InputChecks() {
     const auto before=StudioUI::CompactPosition;
     start=Point(22,16);Down(start);Move(ImVec2(start.x+30,start.y+15));TouchUp();
     assert(StudioUI::CompactPosition.x>before.x+20 && StudioUI::CompactPosition.y>before.y+10);
+    const auto beforeSidebar=StudioUI::CompactPosition;
+    start=Point(22,420);Down(start);Move(ImVec2(start.x+24,start.y+12));TouchUp();
+    assert(StudioUI::CompactPosition.x>beforeSidebar.x+15 && StudioUI::CompactPosition.y>beforeSidebar.y+7);
     Click(Point(687,16));assert(!StudioUI::ContentVisible);
     SwipeOpen();
     Click(Control("Workspace", "About", nullptr).GetCenter());assert(StudioUI::Page==7);
@@ -209,7 +212,7 @@ static void CrosshairChecks(const std::filesystem::path& output) {
     Click(Control("Triggerbot", "Crosshair").GetCenter());
     assert(PhantomTrigger::GetSettings().showDot);
     Click(Control("Triggerbot", "Crosshair style", "##value").GetCenter());
-    auto* popup = ImGui::FindWindowByName("##Combo_00");
+    auto* popup = GImGui->OpenPopupStack.Size ? GImGui->OpenPopupStack.back().Window : nullptr;
     assert(popup && popup->Active);
     Click(Items.at(ImHashStr("Cross", 0, popup->GetID(1))).GetCenter());
     assert(TriggerDotStyle::appearance.shape == TriggerDotStyle::Shape::Cross);

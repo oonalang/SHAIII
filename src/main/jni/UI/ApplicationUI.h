@@ -423,7 +423,7 @@ static void HomeTab() {
                 ImGui::Text("Expires %s", formatted);
             }
 #endif
-            ImGui::TextWrapped("Drag the video tile to move the panel.");
+            ImGui::TextWrapped("Drag the logo, brand name or empty sidebar space to move the panel.");
         });
         ControlCard("Quick access", [] {
             const char* labels[]{"Visuals", "Movement", "Aim", "Memory", "Skins", "Settings"};

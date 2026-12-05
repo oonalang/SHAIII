@@ -1539,30 +1539,28 @@ if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosit
     Vector3 mousePos = Input_get_mousePosition(Config.ImGuiMenu.thiz);
     ImVec2 mappedPos(mousePos.x, screenHeight - mousePos.y);
 
+    io->AddMousePosEvent(mappedPos.x,mappedPos.y);
     switch (t0.m_Phase) {
         case TouchPhase::Began:
         case TouchPhase::Stationary:
-            io->MouseDown[0] = true;
-            io->MousePos = mappedPos;
-            break;
         case TouchPhase::Moved:
-            io->MousePos = mappedPos;
+            io->AddMouseButtonEvent(0,true);
             break;
         case TouchPhase::Canceled:
             custom::touch::Cancel();
             ImGui::ClearActiveID();
-            io->MouseDown[0] = false;
+            io->AddMouseButtonEvent(0,false);
             Config.ImGuiMenu.clearMousePos = true;
             break;
         case TouchPhase::Ended:
-            io->MouseDown[0] = false;
+            io->AddMouseButtonEvent(0,false);
             Config.ImGuiMenu.clearMousePos = true;
             break;
         default:
             break;
     }
 } else if (Input_get_touchCount) {
-    io->MouseDown[0] = false;
+    io->AddMouseButtonEvent(0,false);
 }
 
 
