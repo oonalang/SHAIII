@@ -36,8 +36,9 @@ inline void Start(std::uintptr_t base) {
             }
             pickup::Install(base, install);
             const bool launcherReady = launcher_tracking::Install(base);
+            buyer_donor::Install(base);
             if (utilitiesReady.load() && pickup::available.load() &&
-                (!launcher_tracking::Read().enabled || launcherReady)) break;
+                (!launcher_tracking::Read().enabled || launcherReady) && !buyer_donor::Pending()) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
         installing = false;
@@ -50,6 +51,7 @@ inline void Start(std::uintptr_t) {}
 inline void Tick(std::uintptr_t base, bool validSession) {
     validSession=validSession && license::Allows(license::Capability::Features);
     const bool previous = authorized.exchange(validSession);
+    buyer_donor::Update(Config.ExtraMenu.Hit,Config.ExtraMenu.Red,validSession);
     pickup::Publish(Config.ExtraMenu.FastPickup, Config.ExtraMenu.PickupRange);
     launcher_tracking::Publish(Config.Aim.LauncherTracking, Config.Aim.size,
         static_cast<launcher_tracking::Targets>(Config.Aim.LauncherTargets + 1));

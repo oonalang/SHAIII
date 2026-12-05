@@ -16,7 +16,6 @@ void ApplyPatches() {
     if (Config.ExtraMenu.Diving)    Patches.wing.Modify();      else Patches.wing.Restore();
     if (Config.ExtraMenu.Tutorial)  Patches.tutorial.Modify();  else Patches.tutorial.Restore();
     if (Config.ExtraMenu.Cost)      Patches.cost.Modify();      else Patches.cost.Restore();
-    if (Config.ExtraMenu.Red)       Patches.red.Modify();       else Patches.red.Restore();
     if (Config.ExtraMenu.JetS)      Patches.jets.Modify();      else Patches.jets.Restore();
     if (Config.ExtraMenu.JetJ)      Patches.jetj.Modify();      else Patches.jetj.Restore();
     if (Config.ExtraMenu.Fire)      Patches.fire.Modify();      else Patches.fire.Restore();

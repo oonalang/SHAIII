@@ -54,6 +54,13 @@ static void Visuals() {
     }, [] {
         ControlCard("Visibility", [] {
             Toggle("Spectate without delay", &Config.ExtraMenu.Spectate);
+#ifdef STUDIO_STANDALONE_PREVIEW
+            Toggle("Red Wallhack", &Config.ExtraMenu.Red);
+#else
+            ImGui::BeginDisabled(buyer_donor::redState.load()!=buyer_donor::State::Ready);
+            Toggle("Red Wallhack", &Config.ExtraMenu.Red);
+            ImGui::EndDisabled();
+#endif
             Toggle("Multiplayer radar", &Config.ExtraMenu.Radar1);
             Toggle("Royale tags", &checkboxStates["BRTAGS"]);
         });
@@ -177,6 +184,15 @@ static void MemoryControls() {
             Toggle("Quick firing", &Config.ExtraMenu.Auto);
         });
     }, [] {
+        ControlCard("Hitbox", [] {
+#ifndef STUDIO_STANDALONE_PREVIEW
+            ImGui::BeginDisabled(buyer_donor::hitState.load()!=buyer_donor::State::Ready);
+#endif
+            Toggle("Hitbox", &Config.ExtraMenu.Hit);
+#ifndef STUDIO_STANDALONE_PREVIEW
+            ImGui::EndDisabled();
+#endif
+        });
         ControlCard("Movement and items", [] {
             Toggle("Jet boost + slide", &Config.ExtraMenu.JetS);
             Toggle("Long execute", &isExecute);
