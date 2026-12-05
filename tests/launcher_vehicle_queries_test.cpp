@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cstring>
 #include <sys/mman.h>
+#include <chrono>
+#include <cstdio>
 
 using Address = std::uintptr_t;
 using Point = PhantomTrigger::Point3;
@@ -75,7 +77,7 @@ static bool VehicleAlive(void* object, const void*) {
     return std::isfinite(health) && health > 0;
 }
 
-int main() {
+int main(int argc,char** argv) {
     using namespace PhantomTrigger;
     Library library;
     library.Bind(0x52D5CDC, Camera);
@@ -190,4 +192,14 @@ int main() {
     Put(allVehicles.list, 0x18, 7);
     Put(allVehicles.items, 0x18, std::uint64_t{1});
     assert(NativeLauncherTargetInFov(base, game, pawn, 0, TrackingTargets::Vehicles) == 0);
+    if(argc>1 && std::strcmp(argv[1],"--benchmark")==0) {
+        Put(allVehicles.items,0x18,std::uint64_t{7});Put(vehicleInfo[0],0x34,100.f);
+        std::array<Address,256> crowded{};crowded.fill(At(enemy));
+        List<256> crowdedEnemies(crowded);Put(match,0x178,At(crowdedEnemies.list));
+        const auto started=std::chrono::steady_clock::now();Address observed=0;
+        for(int frame=0;frame<1000;++frame) observed=NativeLauncherTargetInFov(base,game,pawn,50,TrackingTargets::Both);
+        assert(observed==At(enemy));
+        std::printf("1000 scans, 256 player entries + 7 vehicles: %.3f ms\n",
+            std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count());
+    }
 }

@@ -30,7 +30,7 @@ void Create() {
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
     io.BackendPlatformName = "studio_android_surface";
-    io.ConfigInputTrickleEventQueue = true; // Preserve taps shorter than a render frame.
+    io.ConfigInputTrickleEventQueue = true;
     StudioUI::Initialize(io);
     ImGui_ImplOpenGL3_Init("#version 300 es");
     if (!initializedState) { InitializePreviewState(); initializedState = true; }
@@ -86,7 +86,7 @@ Java_com_android_support_ImGuiView_nativeFrame(JNIEnv*, jclass, jint width, jint
     glClear(GL_COLOR_BUFFER_BIT);
     clay::Capture(width,height,StudioUI::ContentVisible);
     PhantomTrigger::DrawCrosshair(ImGui::GetBackgroundDrawList(), width, height);
-    StudioUI::Draw(); // The very same menu, fonts, custom drawing and widgets as Main.cpp.
+    StudioUI::Draw();
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     return io.WantTextInput ? JNI_TRUE : JNI_FALSE;
@@ -97,8 +97,8 @@ Java_com_android_support_ImGuiView_nativeTouch(JNIEnv*, jclass, jint action, jfl
     if (!ImGui::GetCurrentContext()) return;
     auto& io = ImGui::GetIO();
     if (action == 3) {
-        // Cancellation must discard an unfinished tap, not activate its button.
-        // This project pins Dear ImGui 1.89.6, whose ClearInputKeys also resets mouse state.
+
+
         GImGui->InputEventsQueue.clear();
         io.ClearInputKeys();
         ImGui::ClearActiveID();
@@ -130,7 +130,7 @@ Java_com_android_support_ImGuiView_nativeKey(JNIEnv*, jclass, jint key, jboolean
 extern "C" JNIEXPORT void JNICALL
 Java_com_android_support_ImGuiView_nativeText(JNIEnv* env, jclass, jstring text) {
     if (!text || !ImGui::GetCurrentContext()) return;
-    // JNI UTF-16 avoids modified-UTF8 corruption of supplementary characters.
+
     const jchar* chars = env->GetStringChars(text, nullptr);
     if (!chars) return;
     const jsize length = env->GetStringLength(text);

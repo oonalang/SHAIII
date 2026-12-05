@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
-// Reuse the menu's real configuration types; do not load the game's runtime.
+
 struct Vector2 { float x, y; };
 #include "../Hacks/Feature/Init_Hacks.h"
 bool SnowB=false, isSpeedHackEnabled=false, isJumpAdjustmentEnabled=false;

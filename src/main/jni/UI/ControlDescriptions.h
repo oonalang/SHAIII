@@ -82,4 +82,4 @@ static const char* Description(const char* label) {
         if (std::strcmp(label, h.label) == 0) return h.text;
     return "";
 }
-} // namespace StudioUI
+}

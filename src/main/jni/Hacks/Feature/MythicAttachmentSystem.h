@@ -8,10 +8,6 @@
 #include <unordered_map>
 #include <vector>
 
-// Adapted directly from the user-supplied updated_Attachment Implementation.cpp.
-// WeaponSkinConfig is collected by SkinHaxSystem.h, so this module does not hook it twice.
-
-// Add these definitions once.
 
 std::unordered_map<int, int> activeWeaponSkins;
 std::unordered_map<int, std::array<int, 31>> activeMythicAttachments;
@@ -49,12 +45,9 @@ inline std::vector<void*> SnapshotWeaponPartAssets() {
 }
 
 
-
-// Add these RVAs once.
-
 uintptr_t WeaponPartAssetAddress = 0x85DC834;
-// Kept explicitly because the upstream implementation requires this collector RVA.
-// SkinHaxSystem owns the actual WeaponSkinConfig constructor hook so it is not hooked twice.
+
+
 uintptr_t WeaponSkinAddress = 0x85E3010;
 uintptr_t AttachmentConfAddress = 0x80E0580;
 uintptr_t AttachmentGroupNewCtorAddress = 0xA37BF64;
@@ -70,8 +63,6 @@ uintptr_t AttachSkinDataCtorAddress = 0xA37CABC;
 uintptr_t LoadoutAttachItemSetDataAddress = 0xC49E9C4;
 uintptr_t WeaponInitPartAddress = 0x550B9E4;
 
-
-// Add the original function pointers once.
 
 inline void (*orig_AttachmentGroupNew_Ctor)(
     void* instance,
@@ -146,15 +137,9 @@ inline void* (*orig_Weapon_InitPart)(
     bool independent) = nullptr;
 
 
-// ========================================================================================
-//
-//      ATTACHMENT HELPERS
-//
-// ========================================================================================
-
 inline bool AttachPtr(const void* ptr)
 {
-    // Keep the pointer guard lightweight because these hooks run frequently.
+
     return (uintptr_t)ptr >= 0x10000;
 }
 
@@ -187,7 +172,7 @@ inline int GetAttachmentType(uint attachId)
 
 inline const std::array<int, 9>& MythicAttachTypes()
 {
-    // Array slot order used by WeaponSkinConfig.SkinID1P/SkinID3P.
+
     static const std::array<int, 9> types = {1, 2, 3, 4, 5, 6, 7, 8, 10};
     return types;
 }
@@ -214,9 +199,7 @@ inline int RealMythicFromArray(Array<int>* ids, int slot)
     if (slot < 0 || len <= slot || len > 64)
         return 0;
 
-    // This project's Il2CppArray declares max_length as 32-bit on arm64,
-    // while the native IL2CPP field is pointer-sized. Logical item 0 is therefore
-    // represented by m_Items[1] in this wrapper.
+
     const int mythicId = ids->m_Items[slot + 1];
     return IsRealMythicAttachSkin((uint)mythicId) ? mythicId : 0;
 }
@@ -416,17 +399,12 @@ inline uint ActiveWeaponPartSkinId(int weaponId, int partId)
     if (partId <= 0)
         return 0;
 
-    // First follow the exact upstream path: resolve the active blueprint through
-    // the current weapon alias and verify that the selected blueprint actually owns
-    // this part. This prevents a selected skin from bleeding into unrelated weapons.
+
     uint skinId = ActiveWeaponSkinId(weaponId);
     if (skinId > 0 && FindWeaponPartConf(skinId, partId) != nullptr)
         return skinId;
 
-    // Live-match Weapon instances can expose a different runtime alias from the one
-    // seen by Lobby/Gunsmith. The selected blueprint ID is already captured by
-    // ApplyMythicAttachments; use it only when the requested part exists for that
-    // blueprint. This preserves the upstream placeholder/part-config requirement.
+
     if (runtimeAttachSkinId > 0 &&
         FindWeaponPartConf(runtimeAttachSkinId, partId) != nullptr) {
         return runtimeAttachSkinId;
@@ -436,22 +414,14 @@ inline uint ActiveWeaponPartSkinId(int weaponId, int partId)
 }
 
 
-// ========================================================================================
-//
-//      RUNTIME HOOKS
-//
-// ========================================================================================
-
 inline void* hook_Weapon_InitPart(
     void* instance,
     void* partInfo,
     bool autoActivate,
     bool independent)
 {
-    // The upstream implementation explicitly identifies the live-match weapon from
-    // Weapon + 0x1030. Keep that as the primary ID. A public getter may return a
-    // different config/actor alias and was the reason Lobby/Gunsmith could work while
-    // the created in-game part missed the selected blueprint.
+
+
     const int rawWeaponId = AttachPtr(instance)
         ? *(int*)((uintptr_t)instance + 0x1030)
         : 0;
@@ -882,23 +852,6 @@ inline void hook_AttachSkinData_Ctor(
 }
 
 
-// ========================================================================================
-//
-//      BUILD MYTHIC ATTACHMENT DATA
-//
-// ========================================================================================
-//
-// Add this helper near the code that builds weapon skin rows.
-//
-// confId:
-// - The selected blueprint/skin ID, normally WeaponConf[2].
-//
-// baseId:
-// - The base weapon/item ID used by the target source's weapon row.
-//
-// isMythic:
-// - True only for mythic weapon skins.
-
 inline std::array<int, 31> BuildMythicAttach(
     int confId,
     int baseId,
@@ -936,9 +889,7 @@ inline std::array<int, 31> BuildMythicAttach(
         }
     }
 
-    // These category placeholders let the loadout resolve every available
-    // mythic appearance from WeaponPartAssetGroupConfig. They are replaced
-    // with real 600xxxxxx attachment IDs at runtime.
+
     if (isMythic && confId > 0) {
         static const std::array<int, 8> previewTypes = {
             1, 4, 5, 6, 8, 9, 10, 12
@@ -957,38 +908,6 @@ inline std::array<int, 31> BuildMythicAttach(
 }
 
 
-// Use the helper before pushing a weapon row:
-//
-// const bool isMythic =
-//     AName.find("[M]") != std::string::npos;
-//
-// const std::array<int, 31> mythicAttach =
-//     BuildMythicAttach(confID, itemIDbase, isMythic);
-//
-// itemData.push_back({
-//     AName,
-//     item2InventoryData,
-//     weaponConfData,
-//     weaponExtraData,
-//     weaponAssetData,
-//     weaponAttachData,
-//     mythicAttach,          // REQUIRED POSITION BABY
-//     itemResourceInts,
-//     itemResources
-// });
-//
-// Adjust the initializer names/order po, to the target source's existing itemInfo.
-// The important requirement is that every row stores the returned array.
-
-
-// ========================================================================================
-//
-//      APPLY SELECTED WEAPON ATTACHMENTS
-//
-// ========================================================================================
-//
-// This keeps attachment logic independent from the rest of the weapon-skin apply code.
-
 struct AttachWeaponIds {
     int baseId;
     int extraId;
@@ -1001,9 +920,8 @@ inline void ApplyMythicAttachments(
     const AttachWeaponIds& ids,
     const std::array<int, 31>& mythicAttach)
 {
-    // One selected weapon skin owns the attachment state. Clear the previous
-    // aliases first so changing skins cannot leak an old Mythic attachment into
-    // a different weapon or respawned instance.
+
+
     activeWeaponSkins.clear();
     activeMythicAttachments.clear();
     runtimeAttachMythicById.clear();
@@ -1029,8 +947,7 @@ inline void ApplyMythicAttachments(
             activeWeaponSkins[key] = ids.skinId;
     }
 
-    // Register every alias carried by the selected WeaponSkinConfig. Lobby, BR
-    // and the live match weapon can use different IDs for the same blueprint.
+
     for (void* weaponSkin : SnapshotWeaponSkinConfigs()) {
         if (!AttachPtr(weaponSkin)) continue;
         auto* fields = (WeaponSkinFields*)((uintptr_t)weaponSkin + 0x10);
@@ -1080,21 +997,6 @@ inline void ClearMythicAttachments(const AttachWeaponIds& ids)
 }
 
 
-// Call this when a weapon skin is enabled or selected po:
-//
-// ApplyMythicAttachments(
-//     {
-//         skin.WeaponConf[0],       // base weapon ID
-//         skin.WeaponExtra[0],      // extra/base alias
-//         skin.WeaponConf[2],       // selected blueprint/skin ID
-//         skin.Item2Inventory[0],   // inventory item ID
-//         skin.Item2Inventory[3]    // loot/in-game item ID
-//     },
-
-
-// -----------------------------------------------------------------------------
-// Collector/install glue for the fresh Oblivion base.
-// -----------------------------------------------------------------------------
 inline void (*orig_WeaponPartAsset_Ctor)(void*) = nullptr;
 inline void (*orig_AttachmentConf_Ctor)(void*) = nullptr;
 
@@ -1130,9 +1032,7 @@ inline bool InstallMythicAttachmentCollectorsFresh(uintptr_t unityBase) {
         return true;
     };
 
-    // These two hooks are capture-only. They may safely run during startup so
-    // Gunsmith/Mythic config constructors are not missed before the menu opens.
-    // No attachment model/state is modified by this collector phase.
+
     hookRva(WeaponPartAssetAddress, (void*)hook_WeaponPartAsset_Ctor,
             (void**)&orig_WeaponPartAsset_Ctor);
     hookRva(AttachmentConfAddress, (void*)hook_AttachmentConf_Ctor,
@@ -1153,9 +1053,7 @@ inline bool InstallMythicAttachmentRuntimeFresh(uintptr_t unityBase) {
         return true;
     };
 
-    // Runtime-mutating hooks are intentionally deferred until SkinHax is opened.
-    // This keeps the logo/login critical path capture-only while still preserving
-    // the constructors needed to build the skin/attachment database immediately.
+
     hookRva(AttachmentGroupNewCtorAddress, (void*)hook_AttachmentGroupNew_Ctor,
             (void**)&orig_AttachmentGroupNew_Ctor);
     hookRva(AttachmentGroupNewItemCtorAddress, (void*)hook_AttachmentGroupNew_ItemCtor,

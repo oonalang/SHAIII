@@ -21,7 +21,7 @@
 float speedHackMultiplier=1;
 #include "../src/main/jni/Hacks/Feature/DrawESP.h"
 
-static int shots=0,instantCalls=0,projectileCalls=0,aimCalls=0;
+static int shots=0,instantCalls=0,projectileCalls=0,aimCalls=0,projections=0;
 namespace PhantomTrigger {void NotifyNativeShot(std::uintptr_t) noexcept {++shots;}}
 using Address=std::uintptr_t;
 template<std::size_t Size> using Block=std::array<unsigned char,Size>;
@@ -40,7 +40,7 @@ static int Height() {return 480;}
 static Vector3 Position(Transform* object) {
     Vector3 value{};assert(managed_read::Read(reinterpret_cast<Address>(object),0x18,value));return value;
 }
-static Vector3 Project(Camera*,Vector3 value) {return value;}
+static Vector3 Project(Camera*,Vector3 value) {++projections;return value;}
 static Transform* CameraTransform(Component* object) {
     Address value=0;assert(managed_read::Read(reinterpret_cast<Address>(object),0x18,value));return reinterpret_cast<Transform*>(value);
 }
@@ -106,8 +106,8 @@ int main() {
     Config.sColorsESPPLAYER={color,color,color,color,color};Config.sColorsESPBOT={color,color,color,color,color};
     Config.sColorsESPOTHERS.PovOTHERS=color;Config.ESPMenu.Esp=true;Config.ESPMenu.Count=true;
     Config.Aim.By=EAim::Crosshair;Config.Aim.size=50;
-    const int single=Frame();assert(single>0 && totalEnemies==1);
-    Put(list,0x18,std::int32_t{100});const int crowd=Frame();assert(crowd-single<128 && totalEnemies==100);
+    const int single=Frame();assert(single>0 && totalEnemies==1 && projections==0);
+    Put(list,0x18,std::int32_t{100});const int crowd=Frame();assert(crowd-single<128 && totalEnemies==100 && projections==0);
     Config.ESPMenu.isPlayerLine=Config.ESPMenu.Box=Config.ESPMenu.Health=Config.ESPMenu.Name=Config.ESPMenu.Distance=true;
     assert(Frame()>crowd);Frame(std::numeric_limits<float>::quiet_NaN());
     const auto originalNickname=nickname;

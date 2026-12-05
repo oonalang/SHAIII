@@ -151,11 +151,15 @@ void main(){
     vec2 direction=vec2(ramp.x,-ramp.y)/display;
     vec2 uv=gl_FragCoord.xy/display;
     vec3 refracted;
+    if(frost>=1.0) {
+        refracted=texture(diffuse,clamp(uv+direction*(-106.0*optics),vec2(0),vec2(1))).rgb;
+    } else {
     refracted.r=texture(backdrop,clamp(uv+direction*(-112.0*optics),vec2(0),vec2(1))).r;
     refracted.g=texture(backdrop,clamp(uv+direction*(-106.0*optics),vec2(0),vec2(1))).g;
     refracted.b=texture(backdrop,clamp(uv+direction*(-100.0*optics),vec2(0),vec2(1))).b;
     vec3 scattered=texture(diffuse,clamp(uv+direction*(-106.0*optics),vec2(0),vec2(1))).rgb;
     refracted=mix(refracted,scattered,mix(0.18,1.0,frost));
+    }
     float luminance=dot(refracted,vec3(0.2126,0.7152,0.0722));
     refracted=clamp(mix(vec3(luminance),refracted,mix(1.5,1.05,frost)),vec3(0),vec3(1));
     float tintAlpha=tint.a;

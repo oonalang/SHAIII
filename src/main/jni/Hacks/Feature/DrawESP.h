@@ -1,22 +1,10 @@
+#pragma once
 #include "../../Trigger/NativeDriver.h"
 #include "EspSnapshot.h"
 #include "EspHealthBars.h"
-#pragma once
-#include "FTools/Iconcpp.h"
-#include "FTools/Font.h"
 #include "FTools/Icon.h"
-#include <cmath>
-#include <iostream>
-#include <malloc.h>
-#include <errno.h>
-#include <stdarg.h>
-#include <cstdio>   // for print
-
-class ESP;                        
-static ESP* m_Canvas = nullptr;
-
-char extra[230];
-int atas, bawah, kiri, kanan;
+#include <cstdio>
+#include <limits>
 
 int32_t ToColor(float* col) {
     if(!col) return IM_COL32_WHITE;
@@ -25,52 +13,7 @@ int32_t ToColor(float* col) {
     return ImGui::ColorConvertFloat4ToU32(value);
 }
 
-// ✅ Global color defines (macros, no syntax issues ever)
-#define RED   0xFF0000FF
-#define GREEN 0xFF00FF00
-#define BLUE  0xFFFF0000
-
-int totalBots, totalEnemies;
-bool isEspReady;
-
-
-
-Vector2 pushToScreenBorder(Vector2 Pos, Vector2 screen, int borders, int offset) {
-    int x = (int)Pos.x;
-    int y = (int)Pos.y;
-    if ((borders & 1) == 1) {
-        y = 0 - offset;
-    }
-    if ((borders & 2) == 2) {
-        x = (int)screen.x + offset;
-    }
-    if ((borders & 4) == 4) {
-        y = (int)screen.y + offset;
-    }
-    if ((borders & 8) == 8) {
-        x = 0 - offset;
-    }
-    return Vector2(x, y);
-}
-int isOutsideSafezone(Vector2 pos, Vector2 screen) {
-    Vector2 mSafezoneTopLeft(screen.x * 0.04f, screen.y * 0.04f);
-    Vector2 mSafezoneBottomRight(screen.x * 0.96f, screen.y * 0.96f);
-
-    int result = 0;
-    if (pos.y < mSafezoneTopLeft.y) {
-        result |= 1;
-    }
-    if (pos.x > mSafezoneBottomRight.x) {
-        result |= 2;
-    }
-    if (pos.y > mSafezoneBottomRight.y) {
-        result |= 4;
-    }
-    if (pos.x < mSafezoneTopLeft.x) {
-        result |= 8;
-    }
-    return result;
-}
+int totalBots=0,totalEnemies=0;
 
 static inline void ApplySpeedhack() {
     if(!m_unity) return;
@@ -116,23 +59,17 @@ uintptr_t GetClosestTarget() {
     Vector3 position{};
     managed_read::ListSnapshot<> enemies;
     if(!EspContext(match,local,camera,position,enemies)) return 0;
-    float nearest=20.f;
+    float nearest=400.f;
     for(std::size_t i=0;i<enemies.count;++i) {
         esp_snapshot::Pawn pawn;
         Vector3 target{};
         if(enemies.entries[i]==local || !esp_snapshot::Capture(enemies.entries[i],pawn) || !pawn.alive ||
             !EspPosition(pawn.mesh,target)) continue;
-        const float distance=Vector3::Distance(position,target);
+        const auto delta=position-target;
+        const float distance=delta.x*delta.x+delta.y*delta.y+delta.z*delta.z;
         if(std::isfinite(distance) && distance<nearest) {nearest=distance;result=enemies.entries[i];}
     }
     return result;
-}
-
-bool isInsideFOV(float x,float y) {
-    if(!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(Config.Aim.size) || Config.Aim.size<0) return false;
-    if(Config.Aim.size==0) return true;
-    const double dx=static_cast<double>(x)-get_width()*.5,dy=static_cast<double>(y)-get_height()*.5;
-    return dx*dx+dy*dy<=static_cast<double>(Config.Aim.size)*Config.Aim.size;
 }
 
 uintptr_t GetInsideFOVTarget() {
@@ -140,15 +77,18 @@ uintptr_t GetInsideFOVTarget() {
     Camera* camera=nullptr;
     Vector3 position{};
     managed_read::ListSnapshot<> enemies;
-    if(!EspContext(match,local,camera,position,enemies)) return 0;
-    float nearest=std::numeric_limits<float>::infinity();
+    if(!std::isfinite(Config.Aim.size) || Config.Aim.size<0 || !EspContext(match,local,camera,position,enemies)) return 0;
+    const double radius=static_cast<double>(Config.Aim.size)*Config.Aim.size;
+    double nearest=std::numeric_limits<double>::infinity();
     const Vector2 center(get_width()*.5f,get_height()*.5f);
     for(std::size_t i=0;i<enemies.count;++i) {
         esp_snapshot::Pawn pawn;
         Vector3 head{},screen{};
         if(enemies.entries[i]==local || !esp_snapshot::Capture(enemies.entries[i],pawn) || !pawn.alive ||
-            !EspPosition(pawn.head,head) || !EspProject(camera,head,screen) || !isInsideFOV(screen.x,screen.y)) continue;
-        const float distance=Vector2::Distance(center,Vector2(screen.x,screen.y));
+            !EspPosition(pawn.head,head) || !EspProject(camera,head,screen)) continue;
+        const double dx=static_cast<double>(screen.x)-center.x,dy=static_cast<double>(screen.y)-center.y;
+        const double distance=dx*dx+dy*dy;
+        if(radius>0 && distance>radius) continue;
         if(distance<nearest) {nearest=distance;result=enemies.entries[i];}
     }
     return result;
@@ -218,42 +158,22 @@ ImVec2 pushToScreenBorder(ImVec2 Pos, ImVec2 screen, int offset) {
     int x = (int)Pos.x;
     int y = (int)Pos.y;
     if (Pos.y < 0) {
-        // top
+
         y = -offset;
     }
     if (Pos.x > screen.x) {
-        // right
+
         x = (int)screen.x + offset;
     }
     if (Pos.y > screen.y) {
-        // bottom
+
         y = (int)screen.y + offset;
     }
     if (Pos.x < 0) {
-        // left
+
         x = -offset;
     }
     return ImVec2(x, y);
-}
-
-void drawLine(long color, float thickness, Vector3 start, Vector3 end) {
-    ImGui::GetBackgroundDrawList()->PathLineTo(ImVec2(start.x, start.y));
-    ImGui::GetBackgroundDrawList()->PathLineTo(ImVec2(end.x, end.y));
-    ImGui::GetBackgroundDrawList()->PathStroke(color, 0, thickness);
-}
-
-void Box4Line(ImDrawList * draw, float thicc, int x, int y, int w, int h, int color) {
-        int iw = w / 4;
-        int ih = h / 4;
-        draw->AddRect(ImVec2(x, y), ImVec2(x + iw, y), color, thicc);
-        draw->AddRect(ImVec2(x + w - iw, y), ImVec2(x + w, y), color, thicc);
-        draw->AddRect(ImVec2(x, y), ImVec2(x, y + ih), color, thicc);
-        draw->AddRect(ImVec2(x + w - 1, y), ImVec2(x + w - 1, y + ih), color, thicc);
-    ;
-        draw->AddRect(ImVec2(x, y + h), ImVec2(x + iw, y + h), color, thicc);
-        draw->AddRect(ImVec2(x + w - iw, y + h), ImVec2(x + w, y + h), color, thicc);
-        draw->AddRect(ImVec2(x, y + h - ih), ImVec2(x, y + h), color, thicc);
-        draw->AddRect(ImVec2(x + w - 1, y + h - ih), ImVec2(x + w - 1, y + h), color, thicc);
 }
 
 void DrawAimLine(ImDrawList* draw,int sWidth,int sHeight) {
@@ -266,67 +186,6 @@ void DrawAimLine(ImDrawList* draw,int sWidth,int sHeight) {
             ToColor(Config.sColorsESPPLAYER.LinePLAYER),std::isfinite(Config.sESPMenuLineScale.lineSize)?std::clamp(Config.sESPMenuLineScale.lineSize,1.f,8.f):1.f);
 }
 
-// ===============================
-// Vector & Matrix Definitions
-// ===============================
-struct Vector4 {
-    float x, y, z, w;
-};
-
-struct Matrix4x4 {
-    float _11, _12, _13, _14;
-    float _21, _22, _23, _24;
-    float _31, _32, _33, _34;
-    float _41, _42, _43, _44;
-};
-
-struct Player {
-    Vector3 HeadPos;
-    Vector3 RootPos;
-    int health;
-    bool isEnemy;
-};
-
-// ===============================
-// Mock drawLine (replace with ImGui / renderer call)
-// ===============================
-inline void DrawLine(float x1, float y1, float x2, float y2, unsigned int color) {
-    ImGui::GetBackgroundDrawList()->AddLine(ImVec2(x1, y1), ImVec2(x2, y2), color, 1.5f);
-}
-
-
-// ===============================
-// WorldToScreen conversion
-// ===============================
-inline Vector2 WorldToScreen(Vector3 pos, const Matrix4x4& matrix, int width, int height) {
-    float x = pos.x * matrix._11 + pos.y * matrix._21 + pos.z * matrix._31 + matrix._41;
-    float y = pos.x * matrix._12 + pos.y * matrix._22 + pos.z * matrix._32 + matrix._42;
-    float w = pos.x * matrix._14 + pos.y * matrix._24 + pos.z * matrix._34 + matrix._44;
-
-    if (w < 0.1f)
-        return { -1, -1 };
-
-    float invW = 1.0f / w;
-    x *= invW;
-    y *= invW;
-
-    Vector2 screen;
-    screen.x = (width / 2.0f * x) + (width / 2.0f);
-    screen.y = (height / 2.0f * -y) + (height / 2.0f);
-    return screen;
-}
-
-
-// ===============================
-// ESP Box Drawer
-// ===============================
-inline void DrawESPBox(Vector2 screenPos, float height, float width) {
-    DrawLine(screenPos.x - width / 2, screenPos.y, screenPos.x + width / 2, screenPos.y, RED);
-    DrawLine(screenPos.x - width / 2, screenPos.y + height, screenPos.x + width / 2, screenPos.y + height, RED);
-    DrawLine(screenPos.x - width / 2, screenPos.y, screenPos.x - width / 2, screenPos.y + height, RED);
-    DrawLine(screenPos.x + width / 2, screenPos.y, screenPos.x + width / 2, screenPos.y + height, RED);
-}
-
 void DrawESP(ImDrawList* draw,int sWidth,int sHeight,float density) {
     ApplySpeedhack();
     totalBots=totalEnemies=0;
@@ -336,6 +195,9 @@ void DrawESP(ImDrawList* draw,int sWidth,int sHeight,float density) {
     Camera* camera=nullptr;
     Vector3 position{};
     managed_read::ListSnapshot<> enemies;
+    const bool drawPawns=Config.ESPMenu.Alert || Config.ESPMenu.isPlayerLine || Config.ESPMenu.Box ||
+        Config.ESPMenu.Health || Config.ESPMenu.Name || Config.ESPMenu.Distance;
+    if(drawPawns || Config.ESPMenu.Count) {
     if(!EspContext(match,local,camera,position,enemies)) return;
     const bool battleRoyale=Config.ESPMenu.Health &&
         reinterpret_cast<uintptr_t(*)(void*,const void*)>(m_unity+0x8016060)(nullptr,nullptr)==local;
@@ -348,18 +210,22 @@ void DrawESP(ImDrawList* draw,int sWidth,int sHeight,float density) {
         const auto address=enemies.entries[i];
         if(address==local || !esp_snapshot::Capture(address,pawn,battleRoyale) || !pawn.alive) continue;
         pawn.bot?++totalBots:++totalEnemies;
+        if(!drawPawns) continue;
         if(sizeof(ImDrawIdx)==2 && !(draw->Flags&ImDrawListFlags_AllowVtxOffset) && draw->VtxBuffer.Size>48000) continue;
         Vector3 head{},root{},headScreen{},rootScreen{};
         if(!EspPosition(pawn.head,head) || !EspPosition(pawn.mesh,root)) continue;
-        const float distance=Vector3::Distance(position,head);
-        if(!std::isfinite(distance) || distance>500 || !EspProject(camera,head,headScreen) || !EspProject(camera,root,rootScreen)) continue;
+        const auto delta=position-head;
+        const float distanceSquared=delta.x*delta.x+delta.y*delta.y+delta.z*delta.z;
+        if(!std::isfinite(distanceSquared) || distanceSquared>250000 || !EspProject(camera,head,headScreen) || !EspProject(camera,root,rootScreen)) continue;
         const ImVec2 headPoint(headScreen.x,sHeight-headScreen.y),rootPoint(rootScreen.x,sHeight-rootScreen.y);
+        char distanceLabel[16]{};
+        if(Config.ESPMenu.Alert || Config.ESPMenu.Distance)
+            std::snprintf(distanceLabel,sizeof(distanceLabel),"%dM",static_cast<int>(std::sqrt(distanceSquared)));
         if(Config.ESPMenu.Alert && isOutsideScreen(headPoint,ImVec2(sWidth,sHeight))) {
             const auto dot=pushToScreenBorder(headPoint,ImVec2(sWidth,sHeight),static_cast<int>(sHeight/32.4f));
             const auto text=pushToScreenBorder(headPoint,ImVec2(sWidth,sHeight),-static_cast<int>(sHeight/30.f));
-            const auto label=std::to_string(static_cast<int>(distance))+"M";
             draw->AddCircleFilled(dot,sHeight/10.8f,IM_COL32(255,128,0,128),32);
-            draw->AddText(nullptr,25,ImVec2(text.x-20,text.y-15),IM_COL32_WHITE,label.c_str());
+            draw->AddText(nullptr,25,ImVec2(text.x-20,text.y-15),IM_COL32_WHITE,distanceLabel);
         }
         if(Config.ESPMenu.isPlayerLine) {
             const ImVec2 start(sWidth*.5f,Config.ESPMenu.Target==LineTarget::Top?80.f:
@@ -382,10 +248,10 @@ void DrawESP(ImDrawList* draw,int sWidth,int sHeight,float density) {
                 ToColor(pawn.bot?Config.sColorsESPBOT.NameBOT:Config.sColorsESPPLAYER.NamePLAYER),name.c_str());
         }
         if(Config.ESPMenu.Distance) {
-            const auto label=std::to_string(static_cast<int>(distance))+"M";
             draw->AddText(nullptr,fontSize,ImVec2(headPoint.x+barWidth/3,headPoint.y-barHeight*5),
-                ToColor(pawn.bot?Config.sColorsESPBOT.DistanceBOT:Config.sColorsESPPLAYER.DistancePLAYER),label.c_str());
+                ToColor(pawn.bot?Config.sColorsESPBOT.DistanceBOT:Config.sColorsESPPLAYER.DistancePLAYER),distanceLabel);
         }
+    }
     }
     if((Config.ESPMenu.Crosshair || Config.Aim.By==EAim::Crosshair) && std::isfinite(Config.Aim.size) && Config.Aim.size>0) {
         const ImVec2 center(sWidth*.5f,sHeight*.5f);
@@ -414,9 +280,6 @@ void DrawESP(ImDrawList* draw,int sWidth,int sHeight,float density) {
 }
 
 
-
-
-
 void* AimBot_Func() {
     uintptr_t local=0;
     Vector3 direction{};
@@ -424,6 +287,3 @@ void* AimBot_Func() {
         reinterpret_cast<void(*)(uintptr_t,Quaternion)>(Class_Pawn_set_AimRotation)(local,Quaternion::LookRotation(direction,Vector3::Up()));
     return nullptr;
 }
-
-
-

@@ -31,7 +31,7 @@ class Transform {
 	Vector3 get_position() {
 		return reinterpret_cast<Vector3(__fastcall *)(Transform *)>(Class_Transform__get_position)(this);
 	}
-	
+
 };
 
 
@@ -40,7 +40,7 @@ class Component {
 	Transform *get_transform() {
 		return reinterpret_cast<Transform *(__fastcall *)(Component *)>(Class_Component__get_transform)(this);
 	}
-	
+
 };
 
 int get_width() {
@@ -55,8 +55,7 @@ float get_density() {
 	return reinterpret_cast<float(__fastcall *)()>(Class_Screen__get_density)();
 }
 
-// SkinHax runtime compatibility accessors. These mirror the known-good baseline
-// and keep effect/attachment alias resolution on the same live weapon identity.
+
 class Weapon {
 public:
     int get_WeaponID() {
@@ -83,4 +82,3 @@ public:
         return fn ? fn() : nullptr;
     }
 };
-

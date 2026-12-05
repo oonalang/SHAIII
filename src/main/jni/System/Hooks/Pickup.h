@@ -140,10 +140,10 @@ inline std::mutex installMutex;
 inline std::size_t installedHooks = 0;
 
 inline Options Current(void* manager) noexcept {
-    if (!manager || !available.load(std::memory_order_acquire) ||
-        !license::Allows(license::Capability::Features)) return {};
     const auto options = Read();
     if (!options.Active()) return options;
+    if (!manager || !available.load(std::memory_order_acquire) ||
+        !license::Allows(license::Capability::Features)) return {};
     const auto match = reinterpret_cast<Getter>(library + 0x801191C)(nullptr, nullptr);
     const auto pawn = reinterpret_cast<Getter>(library + 0x8016060)(nullptr, nullptr);
     if (!match || !pawn || Field<void*>(manager, 0x38) != match ||
@@ -163,6 +163,7 @@ inline void Refresh(void* manager, bool* items, bool* arsenal, Metadata metadata
 
 inline float Interval(void* module, Metadata metadata) {
     const float original = originalInterval ? originalInterval(module, metadata) : 0.f;
+    if(!Read().fast) return original;
     return PickupInterval(original, Current(Field<void*>(module, 0x10)).fast);
 }
 

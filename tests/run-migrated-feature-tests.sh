@@ -7,6 +7,8 @@ compile() {
     "${CXX:-c++}" -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer "$@" -lpthread -o "$binary"
 }
 run() { ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}" "$binary" "$@"; }
+compile "$project_dir/tests/optimized_runtime_test.cpp"
+run
 compile "$project_dir/tests/migration_access_test.cpp" "$project_dir/tests/license_gate_stub.cpp"
 run
 compile "$project_dir/tests/pickup_core_test.cpp"

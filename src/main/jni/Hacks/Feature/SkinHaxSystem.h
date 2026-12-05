@@ -15,11 +15,11 @@
 #include "Fields.h"
 #include "MythicAttachmentSystem.h"
 #include "KillDecorations.h"
+#include "../../Runtime/CatalogView.h"
 
 namespace OblivionSkinHax {
 
-// Current-build RVAs. These are the current equivalents of the constructor/name/effect
-// paths used by the original Fields.h SkinHax loader.
+
 static constexpr uintptr_t kItemInventoryCtor = 0x73BAC94;
 static constexpr uintptr_t kWeaponConfCtor = 0x85D5120;
 static constexpr uintptr_t kWeaponExtraCtor = 0x85D6A68;
@@ -44,6 +44,7 @@ inline std::mutex gInstanceMutex;
 inline std::mutex gDatabaseMutex;
 inline std::mutex gSelectionMutex;
 inline std::mutex gEffectMutex;
+inline std::shared_ptr<const std::vector<itemInfo>> gDatabaseView;
 
 inline std::vector<void*> gInventoryInstances;
 inline std::vector<void*> gExtraInstances;
@@ -76,8 +77,7 @@ inline std::unordered_map<int, int> gActiveFireEffects;
 inline std::unordered_map<int, int> gActiveBulletEffects;
 inline std::unordered_map<int, int> gActiveBroadcastEffects;
 
-// gInstalled means the capture phase is installed. Runtime-mutating hooks are
-// tracked separately so login/logo can stay capture-only.
+
 inline std::atomic<bool> gInstalled{false};
 inline std::atomic<bool> gRuntimeInstalled{false};
 inline std::atomic<bool> gWorkerStarted{false};
@@ -87,7 +87,7 @@ inline size_t gLastUiBuildFingerprint = 0;
 inline bool gHasSelectedSkin = false;
 inline itemInfo gSelectedSkin{};
 inline std::string gSelectedName;
-inline int gRarityFilter = 0; // 0 all, 1 mythic, 2 legendary, 3 epic, 4 common
+inline int gRarityFilter = 0;
 inline bool gSearchKeyboard = false;
 
 static bool Valid(void* p) {
@@ -175,10 +175,10 @@ static const char* RarityName(int rarity) {
 
 static ImVec4 RarityColor(int rarity) {
     switch (rarity) {
-        case 1: return ImVec4(0.95f, 0.16f, 0.18f, 1.00f); // Mythic: red
-        case 2: return ImVec4(0.98f, 0.78f, 0.12f, 1.00f); // Legendary: yellow
-        case 3: return ImVec4(0.66f, 0.31f, 0.92f, 1.00f); // Epic: purple
-        case 4: return ImVec4(0.22f, 0.80f, 0.38f, 1.00f); // Common: green
+        case 1: return ImVec4(0.95f, 0.16f, 0.18f, 1.00f);
+        case 2: return ImVec4(0.98f, 0.78f, 0.12f, 1.00f);
+        case 3: return ImVec4(0.66f, 0.31f, 0.92f, 1.00f);
+        case 4: return ImVec4(0.22f, 0.80f, 0.38f, 1.00f);
         default: return ImVec4(0.72f, 0.76f, 0.82f, 1.00f);
     }
 }
@@ -208,8 +208,7 @@ static std::string DisplayName(const std::string& name) {
     return name;
 }
 
-// The project's arm64 Il2CppArray wrapper declares max_length as int instead of
-// pointer-sized. Logical item i is therefore m_Items[i + 1].
+
 static int ArrayLogicalAt(Array<int>* a, int i) {
     if (!Valid(a)) return 0;
     const int len = a->getLength();
@@ -288,9 +287,8 @@ static bool BuildDatabase() {
     }
     for (void* v : s.fire) {
         if (!Valid(v)) continue;
-        // The original working loader addresses WeaponFireEffectConfig directly:
-        // ID is at instance+0x80. Fields.h is still used for the schema, but the
-        // raw offsets below preserve the exact working layout for this config.
+
+
         const int id = *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(v) + 0x80);
         if (id > 0) fireById[id] = v;
     }
@@ -338,9 +336,9 @@ static bool BuildDatabase() {
         if (!Valid(inv)) continue;
 
         std::string realName = GetNameString(kWeaponNameGetter, conf);
-        if (realName.empty()) continue; // Never expose a fake numeric skin name.
-        // Constructor hooks may see a fresh copy of the same config after lobby/match
-        // transitions. Keep one browser row per real WeaponConf ID.
+        if (realName.empty()) continue;
+
+
         if (!seenConfIds.insert(confId).second) continue;
         std::string tagged = std::string(RarityPrefix((int)cf->ColorID)) + realName;
         int& dup = duplicates[tagged];
@@ -364,8 +362,8 @@ static bool BuildDatabase() {
             auto fi = fireById.find(selectedFireId);
             const bool mythic = cf->ColorID == 5;
             if (mythic && fi != fireById.end()) {
-                // Original loader checks instance+0x1C before walking the adjacent
-                // Mythic fire-effect rows. Keep that exact data path.
+
+
                 const int smoke = *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(fi->second) + 0x1C);
                 if (smoke == 0) {
                     for (int d = 1; d <= 10; ++d) {
@@ -452,6 +450,8 @@ static bool BuildDatabase() {
         std::lock_guard<std::mutex> lock(gDatabaseMutex);
         itemData.swap(built);
         nameCountMap.clear();
+        std::shared_ptr<const std::vector<itemInfo>> view=std::make_shared<const std::vector<itemInfo>>(itemData);
+        std::atomic_store_explicit(&gDatabaseView,std::move(view),std::memory_order_release);
     }
     gDatabaseReady.store(ready, std::memory_order_release);
     return gDatabaseReady.load(std::memory_order_acquire);
@@ -548,8 +548,8 @@ static void ApplyToCurrentInstances(const itemInfo& skin) {
         gActiveBroadcastEffects.clear();
         MapRuntimeValue(gActiveKillEffects, aliases, skin.WeaponExtra[4]);
         MapRuntimeValue(gActiveFireEffects, aliases, skin.WeaponAsset[1]);
-        // The original Fields/attachment implementation routes the bullet getter through
-        // the selected fire-effect group, not a guessed standalone trail ID.
+
+
         MapRuntimeValue(gActiveBulletEffects, aliases, skin.WeaponAsset[1]);
         MapRuntimeValue(gActiveBroadcastEffects, aliases, skin.WeaponConf[3]);
     }
@@ -604,9 +604,7 @@ static void Worker() {
     while (gInstalled.load(std::memory_order_acquire)) {
         std::this_thread::sleep_for(std::chrono::seconds(1));
 
-        // Constructor hooks are capture-only. Do not walk Fields.h objects until
-        // the SkinHax UI has explicitly requested a scan. This avoids touching
-        // temporary login/loading objects during the game's early boot phase.
+
         if (!gScanRequested.load(std::memory_order_acquire)) continue;
 
         const size_t current = Fingerprint();
@@ -622,9 +620,7 @@ static void Worker() {
             stablePasses = 0;
         previousFingerprint = current;
 
-        // One unchanged one-second snapshot is enough after capture-only hooks
-        // have already been collecting since startup. The UI also performs one
-        // immediate build when it first sees a complete snapshot.
+
         if (stablePasses < 1 || current == lastBuiltFingerprint) continue;
 
         if (BuildDatabase())
@@ -647,10 +643,7 @@ inline bool InstallCaptureOnly() {
     if (!base) { gInstalled.store(false); return false; }
     KillDecorations::InstallCollectors(base);
 
-    // Capture-only constructor hooks must be installed early or the one-time
-    // WeaponConf/Inventory constructors are already gone by the time the user
-    // opens the SkinHax page. These hooks call the original first and only retain
-    // the config pointer; they do not parse Fields.h or modify game state here.
+
     InstallOne(base, kItemInventoryCtor, (void*)HookInventory, (void**)&gOrigInventory);
     InstallOne(base, kWeaponConfCtor, (void*)HookConf, (void**)&gOrigConf);
     InstallOne(base, kWeaponExtraCtor, (void*)HookExtra, (void**)&gOrigExtra);
@@ -659,12 +652,11 @@ inline bool InstallCaptureOnly() {
     InstallOne(base, kMythicArmorCtor, (void*)HookArmor, (void**)&gOrigArmor);
     InstallOne(base, kMythicSightCtor, (void*)HookSight, (void**)&gOrigSight);
     InstallOne(base, kKillEffectCtor, (void*)HookKill, (void**)&gOrigKill);
-    // One owner only: MythicAttachmentSystem shares this captured vector.
+
     InstallOne(base, kWeaponSkinCtor, (void*)HookWeaponSkin, (void**)&gOrigWeaponSkin);
     InstallOne(base, kItemResourceCtor, (void*)HookResource, (void**)&gOrigResource);
 
-    // Collect the attachment config constructors early too, but keep every
-    // runtime/model mutation hook deferred until SkinHax is actually opened.
+
     InstallMythicAttachmentCollectorsFresh(base);
 
     if (!gWorkerStarted.exchange(true)) std::thread(Worker).detach();
@@ -697,26 +689,28 @@ inline std::vector<itemInfo> DatabaseSnapshot() {
     return itemData;
 }
 
+inline std::shared_ptr<const std::vector<itemInfo>> DatabaseView() {
+    auto view=std::atomic_load_explicit(&gDatabaseView,std::memory_order_acquire);
+    static const auto empty=std::make_shared<const std::vector<itemInfo>>();
+    return view?view:empty;
+}
+
 inline void DrawPanel(float scale) {
-    // Constructor/config capture should already be armed from the normal hook
-    // thread. Keep this fallback for late injection or unusual startup ordering.
+
+
     if (!gInstalled.load(std::memory_order_acquire) && !InstallCaptureOnly()) {
         ImGui::TextDisabled("SkinHax waiting for libunity.so...");
         return;
     }
 
-    // Only the runtime-mutating effect/attachment hooks are lazy. This preserves
-    // the crash-safe login path without missing the one-shot skin constructors.
+
     if (!gRuntimeInstalled.load(std::memory_order_acquire) && !InstallRuntimeOnly()) {
         ImGui::TextDisabled("SkinHax runtime hooks are not ready yet...");
         return;
     }
     gScanRequested.store(true, std::memory_order_release);
 
-    // The capture phase has been running since startup, so in the normal lobby
-    // path the snapshot is already complete. Build once immediately instead of
-    // showing a fake multi-second loading state. If data is still arriving, the
-    // worker rebuilds on the next stabilized fingerprint.
+
     const size_t uiFingerprint = Fingerprint();
     if (!gDatabaseReady.load(std::memory_order_acquire) &&
         uiFingerprint != 0 && uiFingerprint != gLastUiBuildFingerprint) {
@@ -724,7 +718,10 @@ inline void DrawPanel(float scale) {
         BuildDatabase();
     }
 
-    const std::vector<itemInfo> db = DatabaseSnapshot();
+    static catalog_view::Filter<itemInfo> view;
+    view.Update(DatabaseView(),[](const itemInfo& item) {return DisplayName(item.itemName);},
+        [](const itemInfo& item) {return RarityFromName(item.itemName);});
+    const auto& db=*view.database;
     const float buttonH = std::max(36.0f, 42.0f * scale);
     if (ImGui::CollapsingHeader("Kill cosmetics")) {
         itemInfo selected;
@@ -741,11 +738,7 @@ inline void DrawPanel(float scale) {
     ImGui::SameLine();
     if (ImGui::Button("KEYBOARD", ImVec2(130.0f * scale, buttonH))) gSearchKeyboard = !gSearchKeyboard;
 
-    int rarityCounts[5] = {(int)db.size(), 0, 0, 0, 0};
-    for (const auto& skin : db) {
-        const int rarity = RarityFromName(skin.itemName);
-        if (rarity >= 1 && rarity <= 4) ++rarityCounts[rarity];
-    }
+    const auto& rarityCounts=view.counts;
     std::array<std::string, 5> tabs = {
         "ALL (" + std::to_string(rarityCounts[0]) + ")",
         "MYTHIC (" + std::to_string(rarityCounts[1]) + ")",
@@ -756,22 +749,14 @@ inline void DrawPanel(float scale) {
     const float tabW = std::max(80.0f, (ImGui::GetContentRegionAvail().x - 4.0f * 4.0f) / 5.0f);
     for (int i = 0; i < 5; ++i) {
         if (i) ImGui::SameLine(0.0f, 4.0f);
-        // Each rarity is its own bordered color box. ALL stays neutral while
-        // Mythic/Legendary/Epic/Common use red/yellow/purple/green.
+
+
         if (DrawRarityTabBox(tabs[i].c_str(), i, gRarityFilter == i, ImVec2(tabW, buttonH)))
             gRarityFilter = i;
     }
 
-    std::string query = ToLower(std::string(searchQuery));
-    std::vector<const itemInfo*> filtered;
-    filtered.reserve(db.size());
-    for (const auto& skin : db) {
-        const int rarity = RarityFromName(skin.itemName);
-        if (gRarityFilter != 0 && rarity != gRarityFilter) continue;
-        const std::string clean = DisplayName(skin.itemName);
-        if (!query.empty() && ToLower(clean).find(query) == std::string::npos) continue;
-        filtered.push_back(&skin);
-    }
+    view.Select(searchQuery,gRarityFilter);
+    const auto& filtered=view.visible;
 
     if (db.empty())
         ImGui::TextDisabled("Loading WeaponConf / inventory skin data...");
@@ -781,18 +766,18 @@ inline void DrawPanel(float scale) {
 
     const float actionsH = 62.0f * scale;
     if (ImGui::BeginChild("##SKINHAX_LIST", ImVec2(0, -actionsH), true)) {
-        // Clip the large inventory list so only visible rows are submitted each frame.
-        // This avoids thousands of off-screen text draws that can cause severe
-        // overdraw/streaking and makes the weapon names easier to read.
+
+
         const float rowHeight = std::max(42.0f, 48.0f * scale);
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(filtered.size()), rowHeight);
         while (clipper.Step()) {
             for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-                const itemInfo* skin = filtered[static_cast<size_t>(row)];
-                if (!skin) continue;
-                const int rarity = RarityFromName(skin->itemName);
-                const std::string clean = DisplayName(skin->itemName);
+                const auto index=filtered[static_cast<size_t>(row)];
+                const itemInfo* skin=&db[index];
+                const auto& cached=view.rows[index];
+                const int rarity=cached.rarity;
+                const auto& clean=cached.label;
                 const bool selected = gSelectedName == skin->itemName;
                 const ImVec4 rarityColor = RarityColor(rarity);
                 ImGui::PushID(skin->WeaponConf[2]);
@@ -806,7 +791,7 @@ inline void DrawPanel(float scale) {
                 const ImVec2 rowMax = ImGui::GetItemRectMax();
                 ImGui::PopStyleColor(4);
 
-                // Keep each row border aligned to its own clipped selectable.
+
                 ImGui::GetWindowDrawList()->AddRect(
                     rowMin, rowMax, ImGui::ColorConvertFloat4ToU32(WithAlpha(rarityColor, 0.85f)),
                     5.0f, 0, 1.0f);
@@ -839,4 +824,4 @@ inline void DrawPanel(float scale) {
                                searchQuery, sizeof(searchQuery), &gSearchKeyboard);
 }
 
-} // namespace OblivionSkinHax
+}

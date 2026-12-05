@@ -18,7 +18,7 @@ bool showSpeedHackSlider;
 
 struct sExtraMenu {
 
-    // Existing fields
+
     bool UnlockBlueprint;
 };
 
@@ -166,7 +166,7 @@ enum EBulletTrack {
 };
 
 struct sConfig {
-	
+
 	float Skeleton;
 	float Line;
 	int Prid;
@@ -180,14 +180,14 @@ struct sConfig {
 	float IpadS;
     int RadarY;
     int Loot;
-	
+
     struct sInitImGui {
         bool g_Initialized;
         bool clearMousePos = true;
         uintptr_t thiz;
     };
     sInitImGui ImGuiMenu{0};
-    
+
     struct sWeaponAim {
         bool Aimbot360;
         bool LauncherTracking = false;
@@ -198,16 +198,16 @@ struct sConfig {
         bool Slide;
         bool Infinite;
 
-        // Frame Rate Controls
+
         bool FpsLevel;
         float FpsLevel1;
         bool showFPSLevelSlider;
 
-        bool FpsLevelUltra;              // New: toggle for Ultra FPS
-        float FpsLevelUltra1 = 240.0f;   // Default Ultra FPS value
-        bool showFPSLevelUltraSlider;    // New: show Ultra FPS slider
+        bool FpsLevelUltra;
+        float FpsLevelUltra1 = 240.0f;
+        bool showFPSLevelUltraSlider;
 
-        // Aim & Movement Settings
+
         bool showAimAssistSlider;
         bool showHighJumpSlider;
         bool showSlideSpeedSlider;
@@ -215,24 +215,24 @@ struct sConfig {
         float Jumpsize;
         float Infinitesize;
 
-        // Silent Aim
+
         bool AimSilent;
         bool AimSilentTools;
         bool AimSilentSettings;
 
-        // Targeting & Triggering
+
         EAimTarget Target;
         EAimTrigger Trigger;
         EAim By;
         float size;
 
-        // Bullet Track
+
         bool BulletTrack;
         bool BulletTrackSettings;
         EBulletTrack Options;
     };
     sWeaponAim Aim{0};
-	
+
     struct sWIDGETS_EXPERT {
         EEspBline Bline;
         EEspUI EUI;
@@ -253,7 +253,7 @@ struct sConfig {
         bool Gen;
         bool Genn;
         bool VehicleName;
-        bool VehicleDis;        
+        bool VehicleDis;
         bool VehicleFuel;
         bool VehicleHP;
         bool NoBot;
@@ -261,7 +261,7 @@ struct sConfig {
         bool Loot;
     };
     sWIDGETS_EXPERT WIDGETS_EXPERT;
-	
+
     struct sHighRisk {
         bool Swim;
         bool Switch;
@@ -284,7 +284,7 @@ struct sConfig {
 		bool HitEffect;
     };
     sHighRisk HighRisk{0};
-	
+
     struct sAimMenu {
         bool Enable;
         int Meter;
@@ -304,7 +304,7 @@ struct sConfig {
 	};
     sAimMenu SilentAim{0};
     sAimMenu AimBot{0};
-	
+
     struct sColorsESP {
         float *PlayerVisLine;
         float *PlayerHideLine;
@@ -326,33 +326,33 @@ struct sConfig {
         float *Fova;
     };
     sColorsESP ColorsESP{0};
-    
+
     struct sESPMenuLineScale {
         bool ScaleLine;
         bool showLineSlider;
         float lineSize;
     };
     sESPMenuLineScale sESPMenuLineScale{0};
-    
+
     struct sESPMenuNameScale {
         bool ScaleName;
         bool showNameSlider;
         float NameSize;
     };
     sESPMenuNameScale sESPMenuNameScale{0};
-    
+
     struct sESPMenuDistanceScale {
         bool ScaleDistance;
         bool showDistanceSlider;
         float DistanceSize;
     };
     sESPMenuDistanceScale sESPMenuDistanceScale{0};
-    
+
     struct sMAINMenu {
         bool LOBBY;
     };
     sMAINMenu sMAINMenu{0};
-    
+
     struct sESPMenu {
         bool Esp;
         bool Alert;
@@ -371,7 +371,7 @@ struct sConfig {
         bool Aimline;
     };
     sESPMenu ESPMenu{0};
-    
+
     struct sColorsESPPLAYER {
         float *LinePLAYER;
         float *BoxPLAYER;
@@ -381,7 +381,7 @@ struct sConfig {
         float *SkeletonPLAYER;
     };
     sColorsESPPLAYER sColorsESPPLAYER{0};
-    
+
     struct sColorsESPBOT {
         float *LineBOT;
         float *BoxBOT;
@@ -391,12 +391,12 @@ struct sConfig {
         float *SkeletonBOT;
     };
     sColorsESPBOT sColorsESPBOT{0};
-    
+
     struct sColorsESPOTHERS {
         float *PovOTHERS;
     };
     sColorsESPOTHERS sColorsESPOTHERS{0};
-    
+
     struct sExtraMenu {
     bool NoCrouch=false, NoSprintFire=false, NoSlideFatigue=false, FastPickup=false;
     float PickupRange=1.f, HitboxScale=1.f;
@@ -497,13 +497,13 @@ struct sConfig {
         bool AutoSnipe;
         bool Aks;
         bool Quan;
-        bool HighFPS; // Added Ultra Frame Rate toggle
+        bool HighFPS;
 		bool Revive;
 		bool Medicine;
         bool FastArmorPlate;
     };
     sExtraMenu ExtraMenu{0};
-    
+
     struct sExtraMenu1 {
         bool Red1;
         bool Pink1;
@@ -530,7 +530,7 @@ struct sConfig {
         float proneSpeed;
     };
     sExtraMenu1 ExtraMenu1{0};
-    
+
     struct sExtraMenu2 {
         bool Skin1;
         bool Skin2;
@@ -552,7 +552,7 @@ struct sConfig {
         bool Skin18;
         bool Skin19;
         bool Skin20;
-        
+
         ESkinCharacter Operators;
     };
     sExtraMenu2 ExtraMenu2{0};

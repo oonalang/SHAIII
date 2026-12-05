@@ -125,11 +125,7 @@ bool HardStateBlocked(std::uintptr_t weapon) noexcept {
 }
 
 bool PhysicalFire(std::uintptr_t param) noexcept {
-    constexpr std::size_t fields[]{0x18,0x1a,0x1b,0x1c,0x1e,0x1f,0x20,0x24,0x25};
-    for (auto offset : fields) if (Field<bool>(param, offset)) return true;
-
-
-    return false;
+    return PhysicalFireState(param);
 }
 
 ContextIdentity Identity(std::uintptr_t match, std::uintptr_t pawn,

@@ -22,7 +22,7 @@
 #include "CROWEXE/antiprocobf.hpp"
 #include "Includes/AntiCrackEngine.h"
 #include "Includes/AntiTamper.h"
-#include "configs.h"
+#include "Hacks/Feature/Init_Hacks.h"
 #include "saved.h"
 #include "Hacks/Hacks.h"
 #include "foxcheats/include/ScanEngine.hpp"
@@ -31,8 +31,6 @@
 
 #include "ImGui/imgui_internal.h"
 #include "ImGui/stb_image.h"
-#include "Call_ImGui.h"
-
 #include <string.h>
 #include <stdbool.h>
 #include <sys/stat.h>
@@ -57,9 +55,6 @@
 #include <atomic>
 
 
-
-//==================== HIDE RECORD - SINGLE FILE ====================
-
 #include <jni.h>
 #include <android/log.h>
 #include <android/native_window.h>
@@ -78,7 +73,6 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <functional>
-
 
 
 namespace android::anwcreator::detail::types
@@ -115,7 +109,7 @@ namespace android::anwcreator::detail::types
         return (lhs = lhs | rhs);
     }
 
-} // namespace android::anwcreator::detail::types
+}
 
 namespace android::anwcreator::detail::jni
 {
@@ -148,7 +142,7 @@ namespace android::anwcreator::detail::jni
             return env;
         }
 
-        inline bool CheckException(const char * /*context*/ = nullptr)
+        inline bool CheckException(const char *             = nullptr)
         {
             if (!env || !env->ExceptionCheck())
                 return false;
@@ -227,7 +221,7 @@ namespace android::anwcreator::detail::jni
         inline explicit operator bool() const { return obj != nullptr; }
     };
 
-} // namespace android::anwcreator::detail::jni
+}
 
 namespace android::anwcreator::detail::framework
 {
@@ -575,7 +569,7 @@ namespace android::anwcreator::detail::framework
                 return *this;
             }
 
-            // NEW: re-parent a SurfaceControl to a new parent
+
             Transaction &SetParent(jobject child, jobject newParent)
             {
                 if (!transaction || !child || !newParent)
@@ -699,7 +693,7 @@ namespace android::anwcreator::detail::framework
         }
     };
 
-} // namespace android::anwcreator::detail::framework
+}
 
 namespace android::anwcreator::detail
 {
@@ -707,7 +701,7 @@ namespace android::anwcreator::detail
     {
         std::unique_ptr<jni::GlobalRef> surfaceControl;
         std::unique_ptr<jni::GlobalRef> surface;
-        std::unique_ptr<jni::GlobalRef> parentSurfaceControl; 
+        std::unique_ptr<jni::GlobalRef> parentSurfaceControl;
         ANativeWindow                  *nativeWindow;
         int32_t                         width;
         int32_t                         height;
@@ -742,7 +736,7 @@ namespace android::anwcreator::detail
         }
     };
 
-} // namespace android::anwcreator::detail
+}
 
 namespace android
 {
@@ -834,8 +828,8 @@ namespace android
 
             builder.SetName(options.name)
                 .SetBufferSize(width, height)
-                .SetFormat(1)       
-                .SetOpaque(false)   
+                .SetFormat(1)
+                .SetOpaque(false)
                 .SetSkipScreenshot(options.skipScreenshot);
 
             if (parentSC)
@@ -856,7 +850,7 @@ namespace android
             context->surfaceControl     =
                 std::make_unique<anwcreator::detail::jni::GlobalRef>(jniEnv, localSurfaceControl);
 
-            
+
             if (parentSC)
             {
                 context->parentSurfaceControl =
@@ -965,7 +959,7 @@ namespace android
             return true;
         }
 
-        
+
         static void EnsureVisible(ANativeActivity *activity, ANativeWindow *nativeWindow)
         {
             if (!activity || !activity->vm || !nativeWindow)
@@ -987,7 +981,7 @@ namespace android
             if (!transaction.IsValid())
                 return;
 
-            
+
             jobject currentParent =
                 anwcreator::detail::framework::SurfaceControl::GetParentSurfaceControl(
                     jniEnv,
@@ -1013,14 +1007,14 @@ namespace android
 
                 context->parentSurfaceControl =
                     std::make_unique<anwcreator::detail::jni::GlobalRef>(jniEnv, currentParent);
-            }         
+            }
             float scaleX = 1.0f, scaleY = 1.0f;
             auto displayInfo = anwcreator::detail::framework::Display::GetDisplayInfo(jniEnv, activity);
             if (context->width > 0 && context->height > 0 && displayInfo.width > 0 && displayInfo.height > 0)
             {
                 int32_t targetW = displayInfo.width;
                 int32_t targetH = displayInfo.height;
-                
+
                 const bool bufferLandscape = context->width >= context->height;
                 const bool targetLandscape = targetW >= targetH;
                 if (bufferLandscape != targetLandscape)
@@ -1049,7 +1043,7 @@ namespace android
             std::unique_ptr<anwcreator::detail::WindowContext>> m_windowContexts;
     };
 
-} // namespace android
+}
 
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
@@ -1080,8 +1074,8 @@ private:
     ANativeWindow* m_nativeWindow=nullptr;
     EGLDisplay m_display=EGL_NO_DISPLAY;
     EGLSurface m_surface=EGL_NO_SURFACE;
-    EGLContext m_overlayContext=EGL_NO_CONTEXT; 
-    EGLContext m_gameContext=EGL_NO_CONTEXT; 
+    EGLContext m_overlayContext=EGL_NO_CONTEXT;
+    EGLContext m_gameContext=EGL_NO_CONTEXT;
 };
 }
 
@@ -1097,7 +1091,7 @@ EGLConfig HideRecAImGui::FindConfig(EGLDisplay display,EGLContext gameContext){
     (void)gameContext;
     const EGLint attrs[]={
         EGL_SURFACE_TYPE,EGL_WINDOW_BIT,
-        EGL_RENDERABLE_TYPE,0x00000040, 
+        EGL_RENDERABLE_TYPE,0x00000040,
         EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,
         EGL_NONE
     };
@@ -1165,7 +1159,7 @@ bool HideRecAImGui::EnsureEnvironment(EGLDisplay gameDisplay,EGLContext gameCont
 bool HideRecAImGui::RenderDrawData(ImDrawData* drawData,EGLDisplay gameDisplay,EGLSurface gameSurface,
                                    EGLContext gameContext,SwapBuffersFn swapBuffersFn){
     if(!drawData||!swapBuffersFn||gameSurface==EGL_NO_SURFACE)return false;
-    
+
     int32_t wantedW=(int32_t)std::lround(drawData->DisplaySize.x);
     int32_t wantedH=(int32_t)std::lround(drawData->DisplaySize.y);
     if(wantedW<=0||wantedH<=0)return false;
@@ -1176,7 +1170,7 @@ bool HideRecAImGui::RenderDrawData(ImDrawData* drawData,EGLDisplay gameDisplay,E
     EGLSurface oldRead=eglGetCurrentSurface(EGL_READ);
     EGLContext oldContext=eglGetCurrentContext();
 
-    
+
     if(m_overlayContext==EGL_NO_CONTEXT||eglMakeCurrent(m_display,m_surface,m_surface,m_overlayContext)!=EGL_TRUE)return false;
     EGLint vw=0,vh=0;
     if(eglQuerySurface(m_display,m_surface,EGL_WIDTH,&vw)!=EGL_TRUE||vw<=0)vw=m_screenWidth;
@@ -1185,7 +1179,7 @@ bool HideRecAImGui::RenderDrawData(ImDrawData* drawData,EGLDisplay gameDisplay,E
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0.f,0.f,0.f,0.f);
     glClear(GL_COLOR_BUFFER_BIT);
-    
+
     ImGui_ImplOpenGL3_RenderDrawData(drawData);
     EGLBoolean ok=swapBuffersFn(m_display,m_surface);
 
@@ -1208,7 +1202,7 @@ void HideRecAImGui::UnInitEnvironment(){
         eglDestroyContext(m_display,m_overlayContext);
     m_surface=EGL_NO_SURFACE;
     m_overlayContext=EGL_NO_CONTEXT;
-    
+
     if(m_nativeWindow){ANwCreator::Destroy(m_options.activity,m_nativeWindow);m_nativeWindow=nullptr;}
     m_display=EGL_NO_DISPLAY;
     m_gameContext=EGL_NO_CONTEXT;
@@ -1220,7 +1214,6 @@ void HideRecAImGui::UnInitEnvironment(){
 #include <android/native_activity.h>
 #include <android/log.h>
 #include <cstring>
-
 
 
 static ANativeActivity g_nativeActivity{};
@@ -1354,7 +1347,7 @@ ANativeActivity* GetANativeActivity()
 
     g_initialized = true;
 
-    
+
     return &g_nativeActivity;
 }
 
@@ -1389,44 +1382,6 @@ inline void ZEL_Shutdown(){
 inline bool ZEL_IsReady(){return g_zel_imgui&&(bool)*g_zel_imgui;}
 
 
-
-  
-  
-  
-  
-#define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, "ZEUS-ANTIHEAT", __VA_ARGS__)
-
-
-
-
-
-static std::atomic<bool> antiOverheatRunning(false);
-const int TARGET_FPS = 45;
-const int CPU_SLEEP_MS = 5;
-const float GPU_RENDER_DELAY = 0.85f;
-
-void StartAntiOverheat() {
-    if (antiOverheatRunning) return;
-    antiOverheatRunning = true;
-    std::thread([]() {
-        LOGD("Anti-overheat system started.");
-        auto frameTime = std::chrono::milliseconds(1000 / TARGET_FPS);
-        while (antiOverheatRunning) {
-            std::this_thread::sleep_for(frameTime);
-            std::this_thread::sleep_for(std::chrono::milliseconds(CPU_SLEEP_MS));
-        }
-        LOGD("Anti-overheat system stopped.");
-    }).detach();
-}
-
-void StopAntiOverheat() {
-    antiOverheatRunning = false;
-}
-
-void MenuInit() {
-    StartAntiOverheat();
-}
-
 std::map<std::string, bool> checkboxStates;
 
 bool AIMBUTTON;
@@ -1435,19 +1390,19 @@ bool active = false;
 bool down;
 bool Bypass;
 bool INFO;
-//==============
+
 static ImVec2 lastWindowPos;
 static bool g_Initialized = false;
 static bool isLogin = false;
 static char s[129];
 static std::string storedKey = "";
 static bool showFloatingIcon = false;
-//============
+
 float AVIWA = 119.167f;
 float FOVT;
 float AimSmooth = 1.0f;
 float FOVTB;
-//=========
+
 android_app *g_App = 0;
 
 #include <fstream>
@@ -1573,7 +1528,7 @@ ui_assets::Poll(VM,StudioUI::ContentVisible);
 StretchScreen::Apply(screenWidth, screenHeight);
 
 ImDrawList* draw = ImGui::GetBackgroundDrawList();
-DrawESP(draw, screenWidth, screenHeight, get_density());
+DrawESP(draw, screenWidth, screenHeight, Config.ESPMenu.Esp?get_density():160.f);
 if(license::Allows(license::Capability::Features))
     PhantomTrigger::DrawCrosshair(draw,screenWidth,screenHeight);
 AimBot_Func();
@@ -1595,13 +1550,13 @@ ImGui::Render();
   return old_eglSwapBuffers(dpy, surface);
 }
 
-//----------------------------------------------------------------------------------------------------------------------------------------------------
+
 void Init_Thread1()
 {
-	while (!m_Anogs) 
+	while (!m_Anogs)
     {
         m_Anogs = Tools::GetBaseAddress("libanogs.so");
-    
+
         sleep(2);
     }
 
@@ -1623,7 +1578,7 @@ void Init_Thread()
         sleep(1);
     }
 
-    
+
     OblivionSkinHax::InstallCaptureOnly();
     launcher_tracking::Configure({
         []() -> uintptr_t { return PhantomTrigger::NativeAutoTrackPawn(m_unity); },
@@ -1643,30 +1598,29 @@ void Init_Thread()
     InstallMythicAttachmentRuntimeFresh(m_unity);
 
 
-	
 	patchOffset("libunity.so", 0x8835A60, "00 00 80 D2 C0 03 5F D6", checkboxStates["extreme"]);
 	patchOffset("libunity.so", 0xAFB1D90, "20 00 80 D2 C0 03 5F D6", checkboxStates["extreme"]);
-	
-	
+
+
 	patchOffset("libunity.so", 0xAFBF4DC,"20 00 80 D2 C0 03 5F D6", checkboxStates["anti"]);
 	patchOffset("libunity.so", 0x8847A40,"20 00 80 D2 C0 03 5F D6", checkboxStates["anti"]);
-	
-	
+
+
 	patchOffset("libunity.so", 0x548A67C, "1F 20 03 D5", checkboxStates["wallhack"]);
-	
-	//UNLI AMMO
+
+
 	patchOffset("libunity.so", 0x6AE86E0, "00 00 80 52 C0 03 5F D6", checkboxStates["AMMO"]);
-	
-	//BR TAGS
+
+
 	patchOffset("libunity.so", 0x5CD8228, "20 00 80 D2 C0 03 5F D6", checkboxStates["BRTAGS"]);
-	
-	//HIGH END PERFORMANCE
+
+
 	patchOffset("libunity.so", 0xAFAAEE8, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
 	patchOffset("libunity.so", 0x75890C0, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
 	patchOffset("libunity.so", 0xAFAAEF8, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
 	patchOffset("libunity.so", 0xAFAC1C4, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
 	patchOffset("libunity.so", 0xAFAC338, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC340, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]); 
+	patchOffset("libunity.so", 0xAFAC340, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
 	patchOffset("libunity.so", 0xAFAE074, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
 	patchOffset("libunity.so", 0xAFAC128, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
 	patchOffset("libunity.so", 0xAFB067C, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
@@ -1680,31 +1634,10 @@ void Init_Thread()
 	DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAC73C), (void*)GetFrameRateValue, (void**)&orig_GetFrameRateValue);
     DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAC0A4), (void*)GetUltraFrameRateFinalFPS, (void**)&orig_GetUltraFrameRateFinalFPS);
     DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFABE4C), (void*)hooked_Fpslevel, (void**)&original_Fpslevel);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFABE4C), (void*)hooked_Fpslevel1, (void**)&original_Fpslevel1);
     DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFB0AE4), (void*)hooked_Extremequality, (void**)&original_Extremequality);
     DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAB394), (void*)hooked_SetUltraFrameRateDeviceInfo, (void**)&orig_SetUltraFrameRateDeviceInfo);
-	
-	//PATCHES SHITS 
-    Patches.autosnipe = MemoryPatch::createWithHex("libunity.so",0x99E35E0,"20 00 80 D2 C0 03 5F D6"); // public bool get_IsSingleShot()
-    Patches.kinetic = MemoryPatch::createWithHex("libunity.so",0x5385AC8,"20 00 80 D2 C0 03 5F D6"); // public bool get_IsKineticArmor()
-    
-    // [Movement]
-    Patches.jetj = MemoryPatch::createWithHex("libunity.so",0x98A85E8,"20 00 80 D2 C0 03 5F D6"); // public bool CanJettingByStartJumpTime()
-    Patches.jets = MemoryPatch::createWithHex("libunity.so",0x98B3308,"20 00 80 D2 C0 03 5F D6"); // public bool CanBoostSlide()
-    
-    // [Quality of Life]
-    Patches.chute = MemoryPatch::createWithHex("libunity.so",0x5A88C48,"00 00 80 D2 C0 03 5F D6"); // public void OpenParachute(bool isAuto)
-    Patches.wing = MemoryPatch::createWithHex("libunity.so",0x557C6E0,"00 00 80 D2 C0 03 5F D6"); // public bool IsAutoOpenWingsuit()
-    Patches.rpd = MemoryPatch::createWithHex("libunity.so",0xC2B7A30, "00 2C 40 BC C0 03 5F D6"); // public float get_AddHotTime()
-	Patches.red = MemoryPatch::createWithHex("libunity.so",0xA0B6018,"20 00 80 D2 C0 03 5F D6");//public bool get_IsInEM3Eye()
-    Patches.cost = MemoryPatch::createWithHex("libunity.so",0x99FDDB8,"00 00 80 D2 C0 03 5F D6"); // public int get_ShotCost()
-    Patches.fire = MemoryPatch::createWithHex("libunity.so",0xC2B54F0,"00 2C 40 BC C0 03 5F D6"); // public float get_FireBoltTime()
-    Patches.fire = MemoryPatch::createWithHex("libunity.so",0xC2B3E18,"00 2C 40 BC C0 03 5F D6"); // public virtual float get_FireInterval()
-    Patches.outline = MemoryPatch::createWithHex("libunity.so",0x72cb6b4,"20 00 80 D2 C0 03 5F D6");//private bool IsEffectActive()
-    Patches.outline = MemoryPatch::createWithHex("libunity.so",0x72ca8b0,"20 00 80 D2 C0 03 5F D6");//private bool IsEffectActive()
-    Patches.range = MemoryPatch::createWithHex("libunity.so",0x5476A10,"20 00 80 D2 C0 03 5F D6"); // public float get_WeaponRangeHOOKLIBZ
-	
-   // HOOKLIBZ
+
+
     HOOK_LIB("libunity.so", "0x6AA932C", CheckTargetIsValid_DyingInAzurGameMode_Hook, orig_CheckTargetIsValid_DyingInAzurGameMode);
     HOOK_LIB("libunity.so", "0x6AA93E0", CheckTargetIsValid_PhysState_Hook, orig_CheckTargetIsValid_PhysState);
     HOOK_LIB("libunity.so", "0x6AA9634", CheckTargetIsValid_ManualParameter_Hook, orig_CheckTargetIsValid_ManualParameter);
@@ -1723,26 +1656,26 @@ void Init_Thread()
     HOOK_LIB("libunity.so", "0x5474160", get_AimingTime, orig_get_AimingTime);
     HOOK_LIB("libunity.so", "0x66BD7F0", GetAssitAimSpeed, orig_GetAssitAimSpeed);
     HOOK_LIB("libunity.so", "0xC2B5B58", get_ChangeClipTime, orig_get_ChangeClipTime);
-	HOOK_LIB("libunity.so", "0x8AE880C", InitMaxPickUpDistance, orig_InitMaxPickUpDistance); 
+	HOOK_LIB("libunity.so", "0x8AE880C", InitMaxPickUpDistance, orig_InitMaxPickUpDistance);
 	HOOK_LIB("libunity.so", "0xA5D65D8", get_GulagTicketCount, orig_GetGulagTicketCount);
-	HOOK_LIB("libunity.so", "0x3324704", GetPickUpTime, orig_GetPickUpTime); 
-	//AUTO ON
-    HOOK_LIB_NO_ORIG("libunity.so", "0x91BD4B4", IsTutorialEnabled); //public static bool IsTutorialEnabled()
-	HOOK_LIB_NO_ORIG("libunity.so", "0x6BBD97C", IsEnableVulkan); //public bool get_EnableVulkan() { };
-	HOOK_LIB_NO_ORIG("libunity.so", "0x4E75F58", IsEmulator); //public bool IsEmulator() { }; //RVA:
-	
-	HOOK_LIB("libunity.so", "0x97CC1D0", IsUnlocked, orig_IsUnlocked); // IsUnlocked
+	HOOK_LIB("libunity.so", "0x3324704", GetPickUpTime, orig_GetPickUpTime);
 
-    // [System]
+    HOOK_LIB_NO_ORIG("libunity.so", "0x91BD4B4", IsTutorialEnabled);
+	HOOK_LIB_NO_ORIG("libunity.so", "0x6BBD97C", IsEnableVulkan);
+	HOOK_LIB_NO_ORIG("libunity.so", "0x4E75F58", IsEmulator);
+
+	HOOK_LIB("libunity.so", "0x97CC1D0", IsUnlocked, orig_IsUnlocked);
+
+
     HOOK_LIB_NO_ORIG("libunity.so", "0xCCC3240", IsTutorialEnabled);
     HOOK_LIB_NO_ORIG("libunity.so", "0xAFB9F44", IsEnableVulkan);
     HOOK_LIB_NO_ORIG("libunity.so", "0x7FCFBE8", IsEmulator);
-	
-    // [Weapon]
+
+
     HOOK_LIB("libunity.so", "0xD5319D4", WeaponFireComponent_Instant_CreateBulletLine, oWeaponFireComponent_Instant_CreateBulletLine);
     HOOK_LIB("libunity.so", "0xD53DA64", CreateBulletProjectile, oCreateBulletProjectile);
-    
-    // [Movement]
+
+
     HOOK_LIB("libunity.so", "0x7C687C8", h_GetSuperSlideRate, o_GetSuperSlideRate);
     HOOK_LIB("libunity.so", "0x9BDBBA8", h_get_SlideTackleAcclerationSpeed, o_get_SlideTackleAcclerationSpeed);
     HOOK_LIB("libunity.so", "0x53A5E48", h_PawnGetMaxSpeed, o_PawnGetMaxSpeed);
@@ -1752,14 +1685,12 @@ void Init_Thread()
     HOOK_LIB("libunity.so", "0xD53408C", GetRealSpreadModifier, orig_GetRealSpreadModifier);
     HOOK_LIB("libunity.so", "0x53FE7FC", hooked_get_m_PhysSkisMaxSpeed, get_m_PhysSkisMaxSpeed);
     HOOK_LIB("libunity.so", "0x53A5280", hooked_CalcFinalMoveScale, original_CalcFinalMoveScale);
-	
-    // FPS device-info hook already registered above; avoid duplicate hooking.
-    
-	
+
+
     auto swapBuffers = ((uintptr_t) DobbySymbolResolver(OBFUSCATE("libunity.so"), OBFUSCATE("eglSwapBuffers")));
     KittyMemory::ProtectAddr((void *)swapBuffers, sizeof(swapBuffers), PROT_READ | PROT_WRITE | PROT_EXEC);
     DobbyHook((void *) swapBuffers, (void *) hook_eglSwapBuffers, (void **) &old_eglSwapBuffers);
-    
+
 }
 
 __attribute__((constructor))
@@ -1769,12 +1700,9 @@ void native_Init(JNIEnv *env, jclass clazz, jobject mContext) {
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     VM = vm;
             ZEL_SetVM(vm);
-    
+
     std::thread(Init_Thread).detach();
     std::thread(Init_Thread1).detach();
-    
+
     return JNI_VERSION_1_6;
 }
-
-
-

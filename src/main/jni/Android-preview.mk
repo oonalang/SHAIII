@@ -1,4 +1,3 @@
-# Optional local UI preview. It is not the default Android target.
 LOCAL_PATH := $(call my-dir)
 include $(CLEAR_VARS)
 LOCAL_MODULE := studio_preview

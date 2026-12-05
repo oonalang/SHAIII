@@ -71,8 +71,9 @@ std::uint32_t Kind(Address object) {
     return std::strcmp(text.data(),"BRUseItemSaveSelf")==0?reviveFlag:0;
 }
 bool ActiveItem(Address object) {
+    if(!available.load(std::memory_order_acquire) || !Requested() || !license::Allows(license::Capability::Features)) return false;
     const auto kind=Kind(object);
-    return kind && Enabled(kind) && LocalItem(object);
+    return kind && (requested.load(std::memory_order_acquire)&kind) && LocalItem(object);
 }
 float Shorten(float value,float maximum) noexcept {
     return std::isfinite(value) && value>0?std::min(value,maximum):value;

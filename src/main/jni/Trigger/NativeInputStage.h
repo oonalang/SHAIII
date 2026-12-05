@@ -1,10 +1,19 @@
 #pragma once
 #include "TriggerCore.h"
+#include "../Runtime/ManagedRead.h"
 #include <cstdint>
 #include <cstring>
 #include <limits>
 
 namespace PhantomTrigger {
+
+inline bool PhysicalFireState(std::uintptr_t param) noexcept {
+    constexpr std::size_t fields[]{0x18,0x1a,0x1b,0x1c,0x1e,0x1f,0x20,0x24,0x25};
+    std::array<unsigned char,0xe> buttons{};
+    if(!managed_read::Read(param,0x18,buttons)) return true;
+    for(auto offset:fields) if(buttons[offset-0x18]) return true;
+    return false;
+}
 
 inline bool PreparedFireCheckEnabled(const void* param) noexcept {
     return param && static_cast<const unsigned char*>(param)[0x13] == 1;

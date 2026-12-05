@@ -17,6 +17,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <memory>
 
 namespace KillDecorations {
 using Values = std::array<std::uint32_t, 3>;
@@ -64,6 +65,7 @@ inline NameGetter nameGetters[3]{};
 inline bool installed[3]{};
 inline std::array<std::vector<void*>, 3> instances;
 inline std::array<std::vector<Item>, 3> catalog;
+inline std::shared_ptr<const std::array<std::vector<Item>,3>> catalogView;
 inline std::atomic<std::uintptr_t> verifiedBase{0};
 inline std::atomic<bool> collectorsReady{false};
 inline std::unordered_map<std::uint32_t, Values> preferences;
@@ -175,6 +177,7 @@ inline void RefreshCatalog(double now) {
     }
     std::lock_guard<std::mutex> lock(stateMutex);
     catalog.swap(updated);
+    catalogView=std::make_shared<const std::array<std::vector<Item>,3>>(catalog);
 }
 inline void SelectWeapon(std::uint32_t skin, const std::vector<int>& aliases) {
     std::lock_guard<std::mutex> lock(stateMutex);
@@ -251,15 +254,16 @@ inline void DrawControls(std::uintptr_t base, std::uint32_t skin,
     }
     RefreshCatalog(ImGui::GetTime());
     Values selected{};
-    std::array<std::vector<Item>, 3> items;
+    std::shared_ptr<const std::array<std::vector<Item>,3>> items;
     {
         std::lock_guard<std::mutex> lock(stateMutex);
         selected = preferences[skin];
-        items = catalog;
+        items = catalogView;
     }
     for (int kind = 0; kind < 3; ++kind) {
         ImGui::PushID(kind);
-        const auto& list = items[kind];
+        static const std::vector<Item> empty;
+        const auto& list = items?(*items)[kind]:empty;
         const auto found = std::find_if(list.begin(), list.end(), [&](const Item& item) { return item.id == selected[kind]; });
         const char* name = "Game default";
         if (selected[kind]) name = found == list.end() ? "Selected item is loading" : found->name.c_str();

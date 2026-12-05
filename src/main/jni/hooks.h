@@ -15,16 +15,17 @@ inline bool ValidAspect(float value)
 
 inline void Apply(float width, float height)
 {
+    static Camera *lastCamera = nullptr;
+    static float savedAspect = 0.0f;
+    static bool applied = false;
     if (width <= 0.0f || height <= 0.0f)
+        return;
+    if (!Config.ExtraMenu.StretchScreen && !applied)
         return;
 
     Camera *camera = Camera::get_main();
     if (!camera)
         return;
-
-    static Camera *lastCamera = nullptr;
-    static float savedAspect = 0.0f;
-    static bool applied = false;
 
     if (camera != lastCamera) {
         lastCamera = camera;
@@ -49,11 +50,12 @@ inline void Apply(float width, float height)
     if (!ValidAspect(target))
         target = savedAspect;
 
-    camera->set_aspect(target);
+    const float current=camera->get_aspect();
+    if(!ValidAspect(current) || std::fabs(current-target)>.0001f) camera->set_aspect(target);
     applied = true;
 }
 
-} // namespace StretchScreen
+}
 bool (*orig_IsUnlocked)(void *instance);
 bool IsUnlocked(void *instance) {
     if (instance && Config.ExtraMenu.Blueprints && license::Allows(license::Capability::Features)) {
@@ -274,7 +276,7 @@ float (*orig_GetPickUpTime)(void *instance);
 float GetPickUpTime(void *instance) {
     if (instance != NULL) {
         if (Config.ExtraMenu.FastLoot) {
-            return 0.0001f; 
+            return 0.0001f;
         }
     }
     return orig_GetPickUpTime(instance);
@@ -409,14 +411,9 @@ inline int hooked_Fpslevel(void* ins) {
     return (ins != nullptr) ? 7 : (original_Fpslevel ? original_Fpslevel(ins) : 0);
 }
 
-inline int (*original_Fpslevel1)(void*) = nullptr;
-inline int hooked_Fpslevel1(void* ins) {
-    return (ins != nullptr) ? 7 : (original_Fpslevel1 ? original_Fpslevel1(ins) : 0);
-}
-
 inline int (*orig_GetFrameRateValue)(void*, int, int) = nullptr;
 inline int GetFrameRateValue(void* ins, int f, int m) {
-    // Always request 360 FPS. Actual FPS still depends on game/device limits.
+
     if (ins != nullptr) return 360;
     return orig_GetFrameRateValue ? orig_GetFrameRateValue(ins, f, m) : 60;
 }
@@ -446,22 +443,21 @@ inline void hooked_SetUltraFrameRateDeviceInfo(void* thiz, bool enableUltraFrame
                                          ultraFrameRateBR, ultraFrameRateQualityLimit,
                                          customizedFrameRate);
     }
-} 
+}
 
-//-- Vulkan Support
+
 int (*orig_GetGulagTicketCount)(void *instance, uint playerId);
 int get_GulagTicketCount(void *instance, uint playerId) {
     if (instance != NULL) {
         if (Config.ExtraMenu.TestGulag) {
             *(uint*)((uintptr_t)instance + 0x10) = 2;
-            
+
             int originalCount = orig_GetGulagTicketCount(instance, playerId);
             return originalCount * 2;
         }
     }
     return orig_GetGulagTicketCount(instance, playerId);
 }
-
 
 
 bool ( *orig_SameTeamFromPawn)(void *instance, void *pawn1, void *pawn2);
@@ -474,7 +470,7 @@ bool SameTeamFromPawn(void *instance, void *pawn1, void *pawn2) {
     return orig_SameTeamFromPawn(instance, pawn1, pawn2);
 }
 
-// Hook for CheckTargetIsValid_DyingInAzurGameMode
+
 bool (*orig_CheckTargetIsValid_DyingInAzurGameMode)(void* instance, void* targetPawn);
 bool CheckTargetIsValid_DyingInAzurGameMode_Hook(void* instance, void* targetPawn) {
     if (instance != nullptr && targetPawn != nullptr) {
@@ -485,7 +481,7 @@ bool CheckTargetIsValid_DyingInAzurGameMode_Hook(void* instance, void* targetPaw
     return orig_CheckTargetIsValid_DyingInAzurGameMode(instance, targetPawn);
 }
 
-// Hook for CheckTargetIsValid_PhysState
+
 bool (*orig_CheckTargetIsValid_PhysState)(void* instance, void* targetPawn);
 bool CheckTargetIsValid_PhysState_Hook(void* instance, void* targetPawn) {
     if (instance != nullptr && targetPawn != nullptr) {
@@ -496,7 +492,7 @@ bool CheckTargetIsValid_PhysState_Hook(void* instance, void* targetPawn) {
     return orig_CheckTargetIsValid_PhysState(instance, targetPawn);
 }
 
-// Hook for CheckTargetIsValid_ManualParameter
+
 bool (*orig_CheckTargetIsValid_ManualParameter)(void* instance, void* tempPawn, float* distance);
 bool CheckTargetIsValid_ManualParameter_Hook(void* instance, void* tempPawn, float* distance) {
     if (instance != nullptr && tempPawn != nullptr) {
@@ -507,7 +503,7 @@ bool CheckTargetIsValid_ManualParameter_Hook(void* instance, void* tempPawn, flo
     return orig_CheckTargetIsValid_ManualParameter(instance, tempPawn, distance);
 }
 
-// Hook for CheckTargetIsValid_Ult
+
 bool (*orig_CheckTargetIsValid_Ult)(void* instance, void* targetPawn);
 bool CheckTargetIsValid_Ult_Hook(void* instance, void* targetPawn) {
     if (instance != nullptr && targetPawn != nullptr) {
@@ -517,7 +513,6 @@ bool CheckTargetIsValid_Ult_Hook(void* instance, void* targetPawn) {
     }
     return orig_CheckTargetIsValid_Ult(instance, targetPawn);
 }
-
 
 
 bool (*orig_CalculateObstacleSide)(void* instance, float* backDis, float* beforeDis);
@@ -550,7 +545,7 @@ int CheckTargetIsValid(void *ins, void* tempPawn, float distance) {
     return oCheckTargetIsValid(ins, tempPawn, distance);
 }
 
-//Vsync
+
 void (*orig_SetEnableVSync)(bool enabled);
 void my_SetEnableVSync(bool enabled) {
     orig_SetEnableVSync(false);
@@ -652,7 +647,6 @@ size_t hook_strlen(const char *thread)
 }
 
 
-
 inline float read_cpu_temp() {
     const char* paths[] = {
         "/sys/class/thermal/thermal_zone0/temp",
@@ -666,11 +660,11 @@ inline float read_cpu_temp() {
             float temp;
             file >> temp;
             file.close();
-            if (temp > 1000.0f) temp /= 1000.0f;  
+            if (temp > 1000.0f) temp /= 1000.0f;
             if (temp > 0.0f && temp < 100.0f) return temp;
         }
     }
-    return 35.0f; // fallback bahog belat
+    return 35.0f;
 }
 
 
@@ -684,16 +678,14 @@ inline int adaptive_ultra_fps() {
     const float danger = 65.0f;
 
     int fps;
-    if (temp <= cool) fps = 120;             
-    else if (temp <= warm) fps = 120;        
-    else if (temp <= hot) fps = 120;         
-    else if (temp <= danger) fps = 60;       
-    else fps = 30;                           
+    if (temp <= cool) fps = 120;
+    else if (temp <= warm) fps = 120;
+    else if (temp <= hot) fps = 120;
+    else if (temp <= danger) fps = 60;
+    else fps = 30;
 
     return fps;
 }
-
-
 
 
 bool (*orig_bypass)(void *ins);

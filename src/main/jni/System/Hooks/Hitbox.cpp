@@ -44,8 +44,8 @@ bool Weapon(WeaponTrace original, void* instance, int type, void* target, void* 
     if (!original) return false;
     const auto invoke = [&] { return original(instance, type, target, collider, start, direction, impact, info); };
     const auto options = Read();
-    if (!license::Allows(license::Capability::Features) || currentTrace || !available.load(std::memory_order_acquire) || !options.enabled ||
-        options.scale <= 1.f || !instance || !target || !impact || type != 1 || !Enemy(instance, target))
+    if (!options.enabled || options.scale <= 1.f || currentTrace || !available.load(std::memory_order_acquire) ||
+        !instance || !target || !impact || type != 1 || !license::Allows(license::Capability::Features) || !Enemy(instance, target))
         return invoke();
     TraceContext context;
     context.scale = options.scale;
