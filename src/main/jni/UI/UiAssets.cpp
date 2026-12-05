@@ -223,12 +223,12 @@ void Refresh(JavaVM* vm) {
     const auto ca=root+"/ca.pem";
     {std::ofstream file(ca,std::ios::binary);file.write(uiAssetCa,sizeof(uiAssetCa)-1);}
     auto previous=Read();auto next=std::make_shared<Snapshot>();next->settings=previous->settings;
-    const auto manifest=Fetch("https://test.mo.to/ui-assets.php",ca,16384);
+    const auto manifest=Fetch("https://shaii.x10.mx/ui-assets.php",ca,16384);
     if(!manifest.empty()) {Settings settings;if(Parse(manifest,settings)) next->settings=std::move(settings);}
     next->resolvedVideo=next->settings.videoUrl;
     if(next->settings.useLauncherVideo) {
         bool valid=false;
-        next->resolvedVideo=LauncherVideo(Fetch("https://test.mo.to/online-release.php?action=catalog",ca,65536),&valid);
+        next->resolvedVideo=LauncherVideo(Fetch("https://shaii.x10.mx/online-release.php?action=catalog",ca,65536),&valid);
         if(!valid) next->resolvedVideo=previous->resolvedVideo;
     }
     if(next->resolvedVideo==previous->resolvedVideo) next->video=previous->video;

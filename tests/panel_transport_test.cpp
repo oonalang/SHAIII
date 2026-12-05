@@ -4,7 +4,7 @@
 #include <cstdio>
 int main(int argc,char** argv) {
     using namespace license;
-    assert(std::string(panelEndpoint)=="https://test.mo.to/connect.php");
+    assert(std::string(panelEndpoint)=="https://shaii.x10.mx/connect.php");
     assert(ParsePanelResponse(200,R"({"status":true,"data":{"payload":"v2|fixture","sig":"fixture"}})").failure==Failure::None);
     for(const auto* body:{"<html>blocked</html>","{}",R"({"status":"true"})",R"({"status":true,"data":{"token":"old-format"}})",R"({"status":true,"data":{"payload":42,"sig":"x"}})"})
         assert(ParsePanelResponse(200,body).failure==Failure::Rejected);
