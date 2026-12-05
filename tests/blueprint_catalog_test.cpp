@@ -36,19 +36,18 @@ int main() {
         rows[i][0x22]=colors[i];
         weaponConfInstance.push_back(rows[i].data());
     }
-    BlueprintTierFilter::SetMask(BlueprintTierFilter::Mythic|BlueprintTierFilter::Legendary);
     std::array<unsigned char,0x48> late{};
     weaponConfInstance.push_back(late.data());
-    BlueprintEquipment::RefreshTierCatalog(0.0);
+    BlueprintEquipment::RefreshCatalog(0.0);
     assert(!loadskinhack && itemData.empty());
     assert(BlueprintEquipment::CatalogContains(101));
     assert(BlueprintEquipment::CatalogContains(102));
-    assert(!BlueprintEquipment::CatalogContains(103));
+    assert(BlueprintEquipment::CatalogContains(103));
     const uint32_t lateId=104;
     std::memcpy(late.data()+0x40,&lateId,4);late[0x22]=4;
-    BlueprintEquipment::RefreshTierCatalog(.1);
+    BlueprintEquipment::RefreshCatalog(.1);
     assert(!BlueprintEquipment::CatalogContains(104));
-    BlueprintEquipment::RefreshTierCatalog(.6);
+    BlueprintEquipment::RefreshCatalog(.6);
     assert(BlueprintEquipment::CatalogContains(104));
     BlueprintEquipment::pendingId.store(101);
     BlueprintEquipment::ApplyPending();

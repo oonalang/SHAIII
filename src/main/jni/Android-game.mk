@@ -1,6 +1,3 @@
-# Production native library. This target contains Main.cpp and the project's
-# real runtime integration. It is selected by Android.mk unless
-# WC_BUILD_PREVIEW=1 is explicitly supplied.
 LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)
@@ -53,8 +50,6 @@ LOCAL_C_INCLUDES := $(LOCAL_PATH) \
     $(LOCAL_PATH)/foxcheats \
     $(LOCAL_PATH)/foxcheats/includes
 
-# Keep the production source set explicit enough to avoid pulling the optional
-# Preview JNI bridge into this library.
 FILE_LIST := $(wildcard $(LOCAL_PATH)/ImGui/*.c*)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/IL2CppSDKGenerator/IL2Cpp/*.c*)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/IL2CppSDKGenerator/KittyMemory/*.c*)

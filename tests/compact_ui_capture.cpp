@@ -101,7 +101,7 @@ static void InputChecks() {
     StudioUI::Page=0;Config.ExtraMenu.Red=false;Frame();Frame();
     Click(Control("Visibility", "Red Wallhack").GetCenter());assert(Config.ExtraMenu.Red);
     Click(Control("Visibility", "Red Wallhack").GetCenter());assert(!Config.ExtraMenu.Red);
-    StudioUI::Page=1;Config.ExtraMenu.NoCrouch=false;Config.ExtraMenu.NoSprintFire=false;Frame();Frame();
+    StudioUI::Page=1;Config.ExtraMenu.NoCrouch=false;Frame();Frame();
     const auto movement = Control("Movement", "No Crouch");
     const auto pickup = Control("Pickup", "Fast Pickup");
     assert(pickup.Min.x > movement.Max.x && std::fabs(pickup.Min.y - movement.Min.y) < 2.f);

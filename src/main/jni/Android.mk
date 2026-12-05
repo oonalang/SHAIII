@@ -1,5 +1,3 @@
-# White Crowns native build entry point.
-# Production is the default. The preview target is opt-in.
 LOCAL_PATH := $(call my-dir)
 
 ifeq ($(WC_BUILD_PREVIEW),1)

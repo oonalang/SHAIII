@@ -3,7 +3,6 @@
 #include "../Trigger/TriggerRuntime.h"
 #include "../Trigger/TriggerDotStyle.h"
 #include "../Migration/FeatureRuntime.h"
-#include "../BlueprintTierFilter.h"
 #include <string>
 #include <fstream>
 #include <cstdio>

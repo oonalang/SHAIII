@@ -8,7 +8,8 @@
 #include <unordered_map>
 #include <vector>
 #include <chrono>
-#include "BlueprintTierFilter.h"
+#include <memory>
+#include <unordered_set>
 #include "Security/Access.h"
 
 namespace BlueprintEquipment {
@@ -49,23 +50,26 @@ inline bool Read(const void* at, T& value) {
     return true;
 }
 
+using BlueprintCatalog = std::unordered_set<uint32_t>;
+inline std::shared_ptr<const BlueprintCatalog> catalog;
+inline std::atomic<bool> catalogReady{false};
 inline std::atomic<std::size_t> builtCatalogSize{0};
 
 inline double nextCatalogRefresh=0.0;
 
-inline void RefreshTierCatalog(double now=-1.0) {
+inline void RefreshCatalog(double now=-1.0) {
     std::vector<void*> configs;
     {
         std::lock_guard<std::mutex> lock(OblivionSkinHax::gInstanceMutex);
         const auto count=OblivionSkinHax::gConfInstances.size();
-        if(count==0 || (BlueprintTierFilter::catalogReady.load(std::memory_order_acquire) &&
+        if(count==0 || (catalogReady.load(std::memory_order_acquire) &&
             builtCatalogSize.load(std::memory_order_acquire)==count)) return;
         if(now<0.0) now=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         if(now<nextCatalogRefresh) return;
         nextCatalogRefresh=now+.5;
         configs=OblivionSkinHax::gConfInstances;
     }
-    BlueprintTierFilter::TierCatalog updated;
+    BlueprintCatalog updated;
     updated.reserve(configs.size());
     std::size_t initialized=0;
     for(const auto* conf : configs) {
@@ -74,16 +78,19 @@ inline void RefreshTierCatalog(double now=-1.0) {
         uint8_t color=0;
         if(!conf || !Read(fields+0x40,id) || !Read(fields+0x22,color) || id==0) continue;
         ++initialized;
-        BlueprintTierFilter::RecordTier(updated,id,BlueprintTierFilter::TierFromColorId(color));
+        updated.insert(id);
     }
     if(updated.empty()) return;
-    BlueprintTierFilter::Publish(std::move(updated));
+    std::shared_ptr<const BlueprintCatalog> snapshot=std::make_shared<const BlueprintCatalog>(std::move(updated));
+    std::atomic_store_explicit(&catalog,std::move(snapshot),std::memory_order_release);
+    catalogReady.store(true,std::memory_order_release);
     builtCatalogSize.store(initialized==configs.size()?configs.size():0, std::memory_order_release);
 }
 
 inline bool CatalogContains(uint32_t blueprintId) {
-    return BlueprintTierFilter::Contains(blueprintId) &&
-           BlueprintTierFilter::Allows(blueprintId);
+    if (!blueprintId || !catalogReady.load(std::memory_order_acquire)) return false;
+    const auto snapshot=std::atomic_load_explicit(&catalog,std::memory_order_acquire);
+    return snapshot && snapshot->find(blueprintId)!=snapshot->end();
 }
 
 inline bool SelectBlueprint(void* controller, uint32_t& blueprintId, int& diyIndex) {
@@ -159,7 +166,7 @@ inline bool OnItemClick(void* controller, void* list, void* item,
 
 inline bool IsEquipped(void* controller, uint32_t baseId, uint32_t blueprintId,
                        int diyIndex, void* method) {
-    if (Enabled() && BlueprintTierFilter::Allows(blueprintId)) {
+    if (Enabled()) {
         std::lock_guard<std::mutex> lock(equippedMutex);
         const auto found = equipped.find(baseId);
         if (found != equipped.end())
@@ -179,7 +186,6 @@ inline bool IsInfoEquipped(void* info, bool& result) {
     auto* fields = static_cast<unsigned char*>(info);
     if (!Read(fields + 0x20, baseId) || !Read(fields + 0x24, blueprintId) ||
         !Read(fields + 0x28, diyIndex)) return false;
-    if (!BlueprintTierFilter::Allows(blueprintId)) return false;
     std::lock_guard<std::mutex> lock(equippedMutex);
     const auto found = equipped.find(baseId);
     if (found == equipped.end()) return false;
@@ -211,7 +217,7 @@ inline bool IsQuickItemEquipped(void* view, void* info, void* method) {
 
 inline void ApplyPending() {
     if (!Enabled()) return;
-    RefreshTierCatalog();
+    RefreshCatalog();
     if (!OblivionSkinHax::gDatabaseReady.load()) return;
     const uint32_t blueprintId = pendingId.exchange(0, std::memory_order_acq_rel);
     if (blueprintId == 0) return;
@@ -221,7 +227,7 @@ inline void ApplyPending() {
         return item.WeaponConf[0] > 0 &&
                static_cast<uint32_t>(item.WeaponConf[2]) == blueprintId;
     });
-    if (found == database.end() || !BlueprintTierFilter::Allows(blueprintId)) return;
+    if (found == database.end()) return;
     OblivionSkinHax::SelectSkin(*found);
     std::lock_guard<std::mutex> lock(equippedMutex);
     equipped[static_cast<uint32_t>(found->WeaponConf[0])] = {blueprintId, diyIndex};

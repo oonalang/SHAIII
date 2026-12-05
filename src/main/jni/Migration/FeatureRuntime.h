@@ -4,10 +4,8 @@
 #include "../Trigger/NativeDriver.h"
 #include "../Trigger/TriggerRuntime.h"
 #include "../System/Hooks/Pickup.h"
-#include "../System/Hooks/SlideFatigue.h"
 #include "../System/Hooks/Hitbox.h"
 #include "../System/Hooks/LauncherTracking.h"
-#include "../BlueprintTierFilter.h"
 #include <atomic>
 #include <thread>
 #include <chrono>

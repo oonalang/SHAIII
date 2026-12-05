@@ -1,5 +1,4 @@
 #pragma once
-#include "BlueprintTierFilter.h"
 #include "Security/Access.h"
 #include <cstring>
 
@@ -57,13 +56,7 @@ inline void Apply(float width, float height)
 bool (*orig_IsUnlocked)(void *instance);
 bool IsUnlocked(void *instance) {
     if (instance && Config.ExtraMenu.Blueprints && license::Allows(license::Capability::Features)) {
-        if (BlueprintTierFilter::GetMask()==0) return true;
-        const auto* bytes=static_cast<const unsigned char*>(instance);
-        if (Tools::IsPtrValid(instance) && Tools::IsPtrValid(const_cast<unsigned char*>(bytes+0x24))) {
-            uint32_t base=0,id=0;
-            std::memcpy(&base,bytes+0x20,4);std::memcpy(&id,bytes+0x24,4);
-            if (base && id && base!=id && BlueprintTierFilter::Allows(id)) return true;
-        }
+        return true;
     }
     return orig_IsUnlocked ? orig_IsUnlocked(instance) : false;
 }
