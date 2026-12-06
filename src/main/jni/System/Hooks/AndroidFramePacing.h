@@ -1,5 +1,6 @@
 #pragma once
 #include "FrameRate.h"
+#include "../../Runtime/AndroidCompatibility.h"
 #include <jni.h>
 
 namespace android_frame_pacing {
@@ -88,7 +89,8 @@ inline jobject FindSurface(JNIEnv* env,jobject view,jclass surfaceView,jclass gr
     }
     return nullptr;
 }
-inline bool Prefer(JNIEnv* env,jobject activity,float rate) {
+inline bool Prefer(JNIEnv* env,jobject activity,float rate,int api=android_compat::ApiLevel()) {
+    if(api<30) return false;
     auto activityClass=env->GetObjectClass(activity);
     auto windowMethod=env->GetMethodID(activityClass,"getWindow","()Landroid/view/Window;");
     if(!Ok(env) || !windowMethod) return false;

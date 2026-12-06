@@ -276,7 +276,8 @@ template<class Enum> static void Choice(const char* label,Enum& value,const char
     const float width=std::max(1.f,ImGui::GetContentRegionAvail().x);
     const int selected=static_cast<int>(value);
     const auto at=ImGui::GetCursorScreenPos();
-    const ImVec2 bounds(width,S(32));
+    const float row=std::max(48.f,S(44)),textSize=std::max(16.f,S(16));
+    const ImVec2 bounds(width,row);
     if(Tap("##value",bounds)) ImGui::OpenPopup("##choices");
     const bool hovered=ImGui::IsItemHovered();
     const bool open=ImGui::IsPopupOpen("##choices");
@@ -284,38 +285,46 @@ template<class Enum> static void Choice(const char* label,Enum& value,const char
     if(ImGui::IsItemVisible()) {
         draw->AddRectFilled(at,Add(at,bounds),hovered||open?IM_COL32(38,42,50,255):IM_COL32(25,29,36,255),S(7));
         draw->AddRect(at,Add(at,bounds),open?Accent():IM_COL32(140,150,165,75),S(7));
-        draw->PushClipRect(Add(at,V(6,0)),ImVec2(at.x+width-S(22),at.y+bounds.y),true);
-        Text(draw,Add(at,V(8,8)),14,Ink(),preview?preview:selected>=0&&selected<count?items[selected]:"Select");
+        draw->PushClipRect(Add(at,V(10,0)),ImVec2(at.x+width-S(32),at.y+bounds.y),true);
+        draw->AddText(BodyFont,textSize,ImVec2(at.x+S(12),at.y+(row-textSize)*.5f),Ink(),
+            preview?preview:selected>=0&&selected<count?items[selected]:"Select");
         draw->PopClipRect();
-        const ImVec2 center(at.x+width-S(12),at.y+bounds.y*.5f);
-        draw->AddLine(Add(center,V(-3,-2)),Add(center,V(0,2)),Muted(),S(1.3f));
-        draw->AddLine(Add(center,V(0,2)),Add(center,V(3,-2)),Muted(),S(1.3f));
+        const ImVec2 center(at.x+width-S(17),at.y+bounds.y*.5f);
+        draw->AddLine(Add(center,V(-4,-2)),Add(center,V(0,3)),Ink(),S(1.5f));
+        draw->AddLine(Add(center,V(0,3)),Add(center,V(4,-2)),Ink(),S(1.5f));
     }
     if(open) {
         const auto display=UsableDisplaySize();
-        const float gap=S(4),padding=S(6),row=S(32);
+        const float gap=S(4),padding=std::max(8.f,S(8)),spacing=S(4),scrollbar=std::max(14.f,S(14));
         const float below=std::max(0.f,display.y-at.y-bounds.y-gap-S(4));
         const float above=std::max(0.f,at.y-gap-S(4));
-        const float desired=count*(row+S(3))+padding*2;
+        const float desired=count*row+(count-1)*spacing+padding*2;
         const bool down=below>=desired || below>=above;
         const float room=std::max(below,above);
-        const float height=std::min(desired,std::max(1.f,std::min(room,S(240))));
-        const float popupWidth=std::min(std::max(width,S(128)),std::max(1.f,display.x-S(8)));
+        const float height=std::min(desired,std::max(1.f,std::min(room,6*row+5*spacing+padding*2)));
+        float labelWidth=0;
+        for(int i=0;i<count;++i) if(items[i])
+            labelWidth=std::max(labelWidth,BodyFont->CalcTextSizeA(textSize,FLT_MAX,0,items[i]).x);
+        const float popupWidth=std::min(std::max({width,S(224),labelWidth+padding*2+S(32)+scrollbar}),std::max(1.f,display.x-S(8)));
         const float x=Clamp(at.x,S(4),std::max(S(4),display.x-popupWidth-S(4)));
         const float y=Clamp(down?at.y+bounds.y+gap:at.y-gap-height,S(4),std::max(S(4),display.y-height-S(4)));
         ImGui::SetNextWindowPos(ImVec2(x,y));
         ImGui::SetNextWindowSize(ImVec2(popupWidth,height));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,V(6,6));
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,V(0,3));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(padding,padding));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(0,spacing));
+        ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign,ImVec2(0,.5f));
+        ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize,scrollbar);
         if(ImGui::BeginPopup("##choices",ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings)) {
-            ImGui::SetWindowFontScale(Scale);
+            auto* popup=ImGui::GetCurrentWindow();
+            const float parentScale=popup->ParentWindow?popup->ParentWindow->FontWindowScale:1.f;
+            ImGui::SetWindowFontScale(textSize/std::max(1.f,GImGui->FontBaseSize*parentScale));
             for(int i=0;i<count;++i) {
                 ImGui::PushID(i);
                 const bool active=selectionBits?(selectionBits[i]?(static_cast<std::uint32_t>(selected)&selectionBits[i])!=0:selected==0):i==selected;
                 const bool pressed=ImGui::Selectable(items[i],active,ImGuiSelectableFlags_DontClosePopups,ImVec2(0,row));
                 if(selectionBits && active) {
                     const auto bounds=ImGui::GetItemRectMax();
-                    ImGui::RenderCheckMark(ImGui::GetWindowDrawList(),ImVec2(bounds.x-S(19),bounds.y-row*.5f-S(5)),Accent(),S(10));
+                    ImGui::RenderCheckMark(ImGui::GetWindowDrawList(),ImVec2(bounds.x-S(24),bounds.y-row*.5f-S(7)),Accent(),S(14));
                 }
                 if(pressed && (!custom::touch::Applies() || custom::touch::Tap())) {
                     if(selectionBits) value=static_cast<Enum>(selectionBits[i]?static_cast<std::uint32_t>(selected)^selectionBits[i]:0);
@@ -329,7 +338,7 @@ template<class Enum> static void Choice(const char* label,Enum& value,const char
             }
             ImGui::EndPopup();
         }
-        ImGui::PopStyleVar(2);
+        ImGui::PopStyleVar(4);
     }
     ImGui::PopID();
 }

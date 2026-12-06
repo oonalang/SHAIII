@@ -3,6 +3,7 @@
 #include "../Trigger/TriggerRuntime.h"
 #include "../Trigger/TriggerDotStyle.h"
 #include "../System/Hooks/MovementSpeed.h"
+#include "../Runtime/AndroidCompatibility.h"
 #include "../Migration/FeatureRuntime.h"
 #include "../BlueprintTierFilter.h"
 #include <string>
@@ -198,7 +199,13 @@ static void MemoryControls() {
             Toggle("Two Gulag tickets", &Config.ExtraMenu.TestGulag);
             Toggle("Jet boost + jump", &Config.ExtraMenu.JetJ);
         });
-        ControlCard("Recording", [] { Toggle("HIDE RECORD", &HIDEESP); });
+        ControlCard("Recording", [] {
+            const bool supported=android_compat::ApiLevel()>=29;
+            ImGui::BeginDisabled(!supported);
+            Toggle("HIDE RECORD", &HIDEESP);
+            ImGui::EndDisabled();
+            if(!supported) ImGui::TextWrapped("Recording exclusion requires Android 10 or newer.");
+        });
     });
 }
 

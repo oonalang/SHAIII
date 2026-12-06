@@ -291,6 +291,54 @@ static void CrosshairChecks(const std::filesystem::path& output) {
     std::puts("Crosshair: enable/disable, style selection, size/gap adjustments, reset and five distinct rendered styles passed");
 }
 
+static void DropdownChecks(const std::filesystem::path& output) {
+    const auto original=BlueprintTierFilter::GetMask();
+    for(const auto size:{ImVec2(1280,720),ImVec2(1280,576),ImVec2(640,360),ImVec2(360,720)}) {
+        const int width=static_cast<int>(size.x),height=static_cast<int>(size.y);
+        StudioUI::Page=4;StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);
+        StudioUI::BottomInset=height==576?28:0;
+        BlueprintTierFilter::SetMask(0);Frame(width,height);Frame(width,height);
+        const auto field=Control("Blueprints","Blueprint tiers","##value",width!=360);
+        assert(field.GetHeight()>=48);
+        Click(field.GetCenter(),width,height);
+        auto* popup=GImGui->OpenPopupStack.Size?GImGui->OpenPopupStack.back().Window:nullptr;
+        assert(popup && popup->Active);
+        assert(popup->Pos.x>=0 && popup->Pos.y>=0 && popup->Pos.x+popup->Size.x<=width);
+        assert(popup->Pos.y+popup->Size.y<=height-StudioUI::BottomInset);
+        assert(popup->CalcFontSize()>=16);
+        const char* names[]{"All blueprints","Mythic","Legendary","Epic","Common"};
+        for(int i=0;i<5;++i) assert(Items.at(ImHashStr(names[i],0,popup->GetID(i))).GetHeight()>=48);
+        const auto reveal=[&](int index) {
+            for(int attempt=0;attempt<10;++attempt) {
+                const auto row=Items.at(ImHashStr(names[index],0,popup->GetID(index)));
+                if(popup->InnerClipRect.Contains(row.GetCenter())) return;
+                const auto before=BlueprintTierFilter::GetMask();
+                const auto start=popup->InnerClipRect.GetCenter();
+                Down(start,width,height);
+                Move(ImVec2(start.x,start.y+(row.GetCenter().y>popup->InnerClipRect.Max.y?-70:70)),width,height);
+                TouchUp(width,height);
+                assert(BlueprintTierFilter::GetMask()==before && GImGui->OpenPopupStack.Size);
+            }
+            assert(false);
+        };
+        reveal(1);Click(Items.at(ImHashStr(names[1],0,popup->GetID(1))).GetCenter(),width,height);
+        assert(BlueprintTierFilter::GetMask()==BlueprintTierFilter::Mythic && GImGui->OpenPopupStack.Size);
+        if(popup->ScrollMax.y>0) {
+            const auto before=popup->Scroll.y;
+            const auto mask=BlueprintTierFilter::GetMask();
+            const auto start=popup->InnerClipRect.GetCenter();
+            Down(start,width,height);Move(ImVec2(start.x,start.y-70),width,height);TouchUp(width,height);
+            assert(popup->Scroll.y>before && BlueprintTierFilter::GetMask()==mask && GImGui->OpenPopupStack.Size);
+        }
+        reveal(4);Click(Items.at(ImHashStr(names[4],0,popup->GetID(4))).GetCenter(),width,height);
+        assert(BlueprintTierFilter::GetMask()==(BlueprintTierFilter::Mythic|BlueprintTierFilter::Common));
+        Save(output/("dropdown-"+std::to_string(width)+"x"+std::to_string(height)+".ppm"),width,height);
+        Click(ImVec2(width-2,height-2),width,height);assert(!GImGui->OpenPopupStack.Size);
+    }
+    BlueprintTierFilter::SetMask(original);StudioUI::BottomInset=0;Frame();Frame();
+    std::puts("Dropdowns: 48-pixel touch fields/rows, readable text, viewport/inset bounds, multi-select persistence and swipe scrolling without accidental selection at four display sizes passed");
+}
+
 static void MultisampleCheck() {
     GLuint fbo,buffer;glGenFramebuffers(1,&fbo);glGenRenderbuffers(1,&buffer);
     glBindFramebuffer(GL_FRAMEBUFFER,fbo);glBindRenderbuffer(GL_RENDERBUFFER,buffer);
@@ -367,7 +415,7 @@ int main(int argc,char** argv) {
     StudioUI::Page=1;StudioUI::ContentVisible=true;io.DisplaySize=ImVec2(1280,720);io.DeltaTime=8.f;
     ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(1280,720);clay::Capture(1280,720,true,false,ImGui::GetTime());StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     Save(output/"video-later.ppm",1280,720);assert(glGetError()==GL_NO_ERROR);
-    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);MultisampleCheck();
+    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);DropdownChecks(output);MultisampleCheck();
     ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext();eglTerminate(display);
     std::puts("Destination UI: production controls and frosted shader rendered in six layouts; balanced stacks and GL state passed");
 }

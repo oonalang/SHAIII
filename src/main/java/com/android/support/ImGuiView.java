@@ -43,13 +43,18 @@ public final class ImGuiView extends GLSurfaceView implements GLSurfaceView.Rend
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) { nativeCreate(); }
     @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        // Keep the app's swipe target above Android's mandatory home gesture area.
         final int bottom = Build.VERSION.SDK_INT >= 29
-                ? insets.getMandatorySystemGestureInsets().bottom : 0;
+                ? Api29.bottomInset(insets) : insets.getSystemWindowInsetBottom();
         queueEvent(new Runnable() {
             @Override public void run() { nativeBottomInset(bottom); }
         });
         return super.onApplyWindowInsets(insets);
+    }
+    private static final class Api29 {
+        static int bottomInset(WindowInsets insets) {
+            return Math.max(insets.getSystemWindowInsetBottom(),
+                    insets.getMandatorySystemGestureInsets().bottom);
+        }
     }
     @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
         surfaceWidth = Math.max(1, width);

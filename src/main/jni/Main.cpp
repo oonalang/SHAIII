@@ -5,6 +5,7 @@
 #include "Includes/Utils.h"
 #include "Includes/Jni_Stuff.h"
 #include "Runtime/CurlRuntime.h"
+#include "Runtime/AndroidCompatibility.h"
 
 #include "Noctivagous/StrEnc.h"
 #include "Noctivagous/json.hpp"
@@ -1228,100 +1229,7 @@ extern "C" void SetANativeActivityVM(JavaVM* vm)
 
 static jobject GetCurrentActivity(JNIEnv* env)
 {
-    jclass activityThreadCls =
-        env->FindClass("android/app/ActivityThread");
-    if (!activityThreadCls)
-        return nullptr;
-
-    jmethodID currentActivityThread =
-        env->GetStaticMethodID(
-            activityThreadCls,
-            "currentActivityThread",
-            "()Landroid/app/ActivityThread;");
-    if (!currentActivityThread)
-        return nullptr;
-
-    jobject activityThread =
-        env->CallStaticObjectMethod(
-            activityThreadCls,
-            currentActivityThread);
-    if (!activityThread)
-        return nullptr;
-
-    jfieldID mActivitiesField =
-        env->GetFieldID(
-            activityThreadCls,
-            "mActivities",
-            "Landroid/util/ArrayMap;");
-    if (!mActivitiesField)
-        return nullptr;
-
-    jobject mActivities =
-        env->GetObjectField(activityThread, mActivitiesField);
-    if (!mActivities)
-        return nullptr;
-
-    jclass arrayMapCls = env->GetObjectClass(mActivities);
-
-    jmethodID valuesMethod =
-        env->GetMethodID(
-            arrayMapCls,
-            "values",
-            "()Ljava/util/Collection;");
-    if (!valuesMethod)
-        return nullptr;
-
-    jobject values =
-        env->CallObjectMethod(mActivities, valuesMethod);
-    if (!values)
-        return nullptr;
-
-    jclass collectionCls = env->GetObjectClass(values);
-
-    jmethodID iteratorMethod =
-        env->GetMethodID(
-            collectionCls,
-            "iterator",
-            "()Ljava/util/Iterator;");
-    if (!iteratorMethod)
-        return nullptr;
-
-    jobject iterator =
-        env->CallObjectMethod(values, iteratorMethod);
-    if (!iterator)
-        return nullptr;
-
-    jclass iteratorCls = env->GetObjectClass(iterator);
-
-    jmethodID hasNext =
-        env->GetMethodID(iteratorCls, "hasNext", "()Z");
-    jmethodID next =
-        env->GetMethodID(iteratorCls, "next", "()Ljava/lang/Object;");
-
-    while (env->CallBooleanMethod(iterator, hasNext))
-    {
-        jobject record =
-            env->CallObjectMethod(iterator, next);
-        if (!record)
-            continue;
-
-        jclass recordCls = env->GetObjectClass(record);
-
-        jfieldID activityField =
-            env->GetFieldID(
-                recordCls,
-                "activity",
-                "Landroid/app/Activity;");
-        if (!activityField)
-            continue;
-
-        jobject activity =
-            env->GetObjectField(record, activityField);
-        if (activity)
-            return activity;
-    }
-
-    return nullptr;
+    return android_compat::CurrentActivity(env);
 }
 
 extern "C"
@@ -1366,6 +1274,7 @@ inline void ZEL_SetVM(JavaVM* vm){g_zel_vm=vm;SetANativeActivityVM(vm);}
 
 inline bool ZEL_Render(ImDrawData* drawData,EGLDisplay dpy,EGLSurface surface,EGLContext context,
                        android::HideRecAImGui::SwapBuffersFn swapFn){
+    if(android_compat::ApiLevel()<29) return false;
     if(!g_zel_imgui){
         ANativeActivity* activity=GetANativeActivity();
         if(!activity)return false;
@@ -1546,8 +1455,9 @@ ImGui::Render();
         EGLDisplay eglDpy = (EGLDisplay)dpy;
         EGLSurface eglSurface = (EGLSurface)surface;
         EGLContext gameCtx = eglGetCurrentContext();
-        ZEL_Render(ImGui::GetDrawData(), eglDpy, eglSurface, gameCtx,
-                   (android::HideRecAImGui::SwapBuffersFn)old_eglSwapBuffers);
+        if(!ZEL_Render(ImGui::GetDrawData(), eglDpy, eglSurface, gameCtx,
+                   (android::HideRecAImGui::SwapBuffersFn)old_eglSwapBuffers))
+            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     } else {
         ZEL_Shutdown();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
