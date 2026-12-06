@@ -37,6 +37,10 @@ inline std::vector<void*> SnapshotWeaponSkinConfigs() {
     std::lock_guard<std::mutex> lock(mythicCollectorMutex);
     return weaponSkinConfigInstance;
 }
+inline std::size_t WeaponSkinConfigCount() {
+    std::lock_guard<std::mutex> lock(mythicCollectorMutex);
+    return weaponSkinConfigInstance.size();
+}
 
 inline std::vector<void*> SnapshotWeaponPartAssets() {
     std::lock_guard<std::mutex> lock(mythicCollectorMutex);

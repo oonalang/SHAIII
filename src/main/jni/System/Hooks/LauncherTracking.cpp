@@ -55,6 +55,23 @@ template<class T> T Field(Address object, std::size_t offset) noexcept {
     ReadField(object, offset, result);
     return result;
 }
+template<class T> bool WriteField(Address object,std::size_t offset,const T& value) noexcept {
+    return object && offset<=std::numeric_limits<Address>::max()-object &&
+        managed_read::Copy(reinterpret_cast<Address>(&value),reinterpret_cast<void*>(object+offset),sizeof(value));
+}
+struct ProjectileState {
+    Address klass=0,owner=0,simulator=0;
+    std::uint32_t created=0;
+    bool exploded=false,destroyed=false;
+    bool Capture(Address object) {
+        std::array<unsigned char,0x18E> bytes{};
+        if(!managed_read::Copy(object,bytes.data(),bytes.size())) return false;
+        const auto copy=[&](std::size_t at,auto& value) {std::memcpy(&value,bytes.data()+at,sizeof(value));};
+        copy(0,klass);copy(0x5C,created);copy(0xB8,owner);copy(0xD8,simulator);
+        exploded=bytes[0xA1]!=0;destroyed=bytes[0x18D]!=0;
+        return true;
+    }
+};
 bool Enabled() noexcept {
     return available.load(std::memory_order_acquire) && Read().enabled &&
         license::Allows(license::Capability::Features);
@@ -86,9 +103,13 @@ Point Steer(Point velocity, Point position, Point target, float dt) noexcept {
     const std::array<double, 3> forward{velocity.x / speed, velocity.y / speed, velocity.z / speed};
     const std::array<double, 3> direction{dx / distance, dy / distance, dz / distance};
     const double cosine = std::clamp(forward[0] * direction[0] + forward[1] * direction[1] + forward[2] * direction[2], -1.0, 1.0);
-    const double angle = std::acos(cosine);
-    const double step = std::min(angle, 3.141592653589793 * dt);
-    if (angle < 1e-8) return velocity;
+    if(cosine>=1.-1e-16) return velocity;
+    const double step=3.141592653589793*std::min(double(dt),1.);
+    const double along=std::cos(step);
+    if(cosine>=along) {
+        const Point result{static_cast<float>(speed*direction[0]),static_cast<float>(speed*direction[1]),static_cast<float>(speed*direction[2])};
+        return Finite(result)?result:velocity;
+    }
     std::array<double, 3> tangent{
         direction[0] - forward[0] * cosine, direction[1] - forward[1] * cosine, direction[2] - forward[2] * cosine
     };
@@ -101,7 +122,7 @@ Point Steer(Point velocity, Point position, Point target, float dt) noexcept {
                    forward[0] * axis[1] - forward[1] * axis[0]};
         length = std::hypot(std::hypot(tangent[0], tangent[1]), tangent[2]);
     }
-    const double along = std::cos(step), across = std::sin(step) / length;
+    const double across = std::sin(step) / length;
     const Point result{
         static_cast<float>(speed * (forward[0] * along + tangent[0] * across)),
         static_cast<float>(speed * (forward[1] * along + tangent[1] * across)),
@@ -109,16 +130,18 @@ Point Steer(Point velocity, Point position, Point target, float dt) noexcept {
     };
     return Finite(result) ? result : velocity;
 }
-bool LauncherProjectile(Address projectile) noexcept {
-    const auto klass = Field<Address>(projectile, 0);
+bool LauncherProjectile(Address klass) noexcept {
     const auto name = Field<Address>(klass, 0x10);
+    struct CachedClass {Address klass=0,name=0;bool launcher=false;};
+    static thread_local CachedClass cached;
+    if(cached.launcher && klass && klass==cached.klass && name && name==cached.name) return true;
     constexpr char expected[] = "WeaponProjectile_RPG";
     std::array<char, sizeof(expected)> actual{};
-    return name && PhantomTrigger::CompatibilityDetail::ReadSelf(name, actual.data(), actual.size()) &&
+    const bool launcher=name && PhantomTrigger::CompatibilityDetail::ReadSelf(name, actual.data(), actual.size()) &&
         std::memcmp(actual.data(), expected, actual.size()) == 0;
+    cached={klass,name,launcher};return launcher;
 }
-Address FlightTarget(Address simulator, Address projectile, Address owner) {
-    const auto created = Field<std::uint32_t>(projectile, 0x5C);
+Address FlightTarget(Address simulator, Address projectile, Address owner,std::uint32_t created) {
     Record previous{};
     {
         std::lock_guard<std::mutex> lock(recordsMutex);
@@ -130,7 +153,10 @@ Address FlightTarget(Address simulator, Address projectile, Address owner) {
         ? previous.target : 0;
     if (!target || !queries.eligible(target)) target = Candidate();
     std::lock_guard<std::mutex> lock(recordsMutex);
-    if (target) records[simulator] = {owner, projectile, target, created};
+    if (target) {
+        if(records.size()>=256 && !records.count(simulator)) records.clear();
+        records[simulator] = {owner, projectile, target, created};
+    }
     else records.erase(simulator);
     return target;
 }
@@ -138,26 +164,32 @@ struct NativeTargetScope {
     Address simulator, target = 0, transform = 0;
     bool saved = false;
     explicit NativeTargetScope(Address object) : simulator(object) {
-        saved = ReadField(simulator, 0xA8, target) && ReadField(simulator, 0xB8, transform);
+        std::array<Address,3> fields{};
+        saved=ReadField(simulator,0xA8,fields);
         if (!saved) return;
+        target=fields[0];transform=fields[2];
+        if(!target && !transform) {saved=false;return;}
         const Address empty = 0;
-        std::memcpy(reinterpret_cast<void*>(simulator + 0xA8), &empty, sizeof(empty));
-        std::memcpy(reinterpret_cast<void*>(simulator + 0xB8), &empty, sizeof(empty));
+        const bool first=!target || WriteField(simulator,0xA8,empty),second=!transform || WriteField(simulator,0xB8,empty);
+        if(!first || !second) {
+            if(first && target) WriteField(simulator,0xA8,target);
+            if(second && transform) WriteField(simulator,0xB8,transform);
+            saved=false;
+        }
     }
     ~NativeTargetScope() {
-        Address currentTarget = 0, currentTransform = 0;
-        if (!saved || !ReadField(simulator, 0xA8, currentTarget) ||
-            !ReadField(simulator, 0xB8, currentTransform) || currentTarget || currentTransform) return;
-        std::memcpy(reinterpret_cast<void*>(simulator + 0xA8), &target, sizeof(target));
-        std::memcpy(reinterpret_cast<void*>(simulator + 0xB8), &transform, sizeof(transform));
+        std::array<Address,3> fields{};
+        if (!saved || !ReadField(simulator,0xA8,fields) || fields[0] || fields[2]) return;
+        if(target) WriteField(simulator,0xA8,target);
+        if(transform) WriteField(simulator,0xB8,transform);
     }
 };
 void Velocity(Address simulator, float dt, Method method) {
     const auto projectile = Enabled() ? Field<Address>(simulator, 0x88) : 0;
     const auto owner = projectile ? queries.localPawn() : 0;
-    const bool controlled = projectile && owner && Field<Address>(projectile, 0xB8) == owner &&
-        Field<bool>(simulator, 0x98) && !Field<bool>(projectile, 0xA1) &&
-        !Field<bool>(projectile, 0x18D) && LauncherProjectile(projectile);
+    ProjectileState before;
+    const bool controlled = projectile && owner && before.Capture(projectile) && before.owner==owner &&
+        before.simulator==simulator && !before.exploded && !before.destroyed && LauncherProjectile(before.klass);
     if (controlled) {
         NativeTargetScope scope(simulator);
         if (originalVelocity) originalVelocity(simulator, dt, method);
@@ -168,16 +200,17 @@ void Velocity(Address simulator, float dt, Method method) {
         records.erase(simulator);
         return;
     }
-    if (queries.localPawn() != owner || Field<Address>(projectile, 0xB8) != owner ||
-        Field<bool>(projectile, 0xA1) || Field<bool>(projectile, 0x18D)) return;
-    const auto target = FlightTarget(simulator, projectile, owner);
+    ProjectileState after;
+    if (queries.localPawn() != owner || !after.Capture(projectile) || after.owner!=owner ||
+        after.simulator!=simulator || after.klass!=before.klass || after.created!=before.created || after.exploded || after.destroyed) return;
+    const auto target = FlightTarget(simulator, projectile, owner,after.created);
     Point destination{};
     if (!target || !queries.position(target, destination)) return;
-    Point velocity{}, position{};
-    if (!ReadField(simulator, 0x24, velocity) || !ReadField(simulator, 0x18, position)) return;
-    const auto steered = Steer(velocity, position, destination, dt);
-    if (std::memcmp(&steered, &velocity, sizeof(velocity)) != 0)
-        std::memcpy(reinterpret_cast<void*>(simulator + 0x24), &steered, sizeof(steered));
+    struct Motion {Point position,velocity;} motion{};
+    if (!ReadField(simulator,0x18,motion)) return;
+    const auto steered = Steer(motion.velocity, motion.position, destination, dt);
+    if (std::memcmp(&steered, &motion.velocity, sizeof(steered)) != 0)
+        WriteField(simulator,0x24,steered);
 }
 void ProjectileDestroyed(Address projectile, Method method) {
     const auto simulator = Field<Address>(projectile, 0xD8);

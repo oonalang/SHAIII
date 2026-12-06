@@ -62,7 +62,7 @@ static const char* Description(const char* label) {
         {"Fast loot", "Enable the faster loot-pickup setting."},
         {"Jet boost + jump", "Enable the jet-boost jump setting."},
         {"Anti FPS drop", "Reduce menu blur updates and player-name refresh work."},
-        {"Maximum frame rate", "Request a 360 FPS ceiling. Android's refresh-rate report does not cap this request."},
+        {"Maximum frame rate", "Request a 99,999 FPS engine ceiling. This is a request, not a measured frame rate."},
         {"Interface accent", "Choose the tint of enabled glass controls."},
         {"Player box", "Choose the player-box color."},
         {"Player line", "Choose the player-line color."},

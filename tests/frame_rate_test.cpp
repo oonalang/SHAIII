@@ -22,6 +22,13 @@ bool ValidateEntrypoints(std::uintptr_t,const CodeCheck* checks,std::size_t coun
 }
 int main() {
     assert(frame_rate::Normalize(true,true,30,true,30).high==30);
+    for(const auto rates:std::array<std::array<int,2>,4>{{{{99999,65537}},{{511,99999}},{{99999,99999}},{{360,144}}}}) {
+        frame_rate::Publish(frame_rate::Normalize(true,true,rates[0],true,rates[1]));
+        const auto read=frame_rate::Read();
+        assert(read.regular==rates[0] && read.high==rates[1] && read.unlock && read.custom && read.ultra);
+    }
+    frame_rate::Publish({});
+    assert(frame_rate::Normalize(true,true,100000,true,100000).high==99999);
     constexpr std::uintptr_t base=0x100000;
     int fail=1;
     const auto hook=[&](void* address,void*,void** original) {
@@ -59,15 +66,15 @@ int main() {
     for(const int display:{0,60,90,120,144,165,240}) {
         frame_rate::reportedDisplayMaximum=display;
         Publish(frame_rate::MaximumOptions(true));frame_rate::Tick();
-        assert(seenTarget==360 && frame_rate::Ultra(instance.data(),9,&metadata)==360 &&
-            frame_rate::Value(instance.data(),5,0,&metadata)==360);
+        assert(seenTarget==99999 && frame_rate::Ultra(instance.data(),9,&metadata)==99999 &&
+            frame_rate::Value(instance.data(),5,0,&metadata)==99999);
         frame_rate::ApplicationSet(instance.data(),60,&metadata);
-        assert(seenTarget==360 && seenMetadata==&metadata);
+        assert(seenTarget==99999 && seenMetadata==&metadata);
     }
     int configuredMp=0,configuredBr=0;
     std::memcpy(&configuredMp,instance.data()+0x44,4);std::memcpy(&configuredBr,instance.data()+0x48,4);
-    assert(configuredMp==360 && configuredBr==360);
-    Publish(Normalize(true,false,60,false,240));frame_rate::Tick();assert(seenTarget==360);
+    assert(configuredMp==99999 && configuredBr==99999);
+    Publish(Normalize(true,false,60,false,240));frame_rate::Tick();assert(seenTarget==99999);
     license_test::allowed=false;frame_rate::Tick();assert(seenTarget==60);
     assert(frame_rate::Ultra(instance.data(),9,&metadata)==90 && frame_rate::Value(instance.data(),9,0,&metadata)==60);
     frame_rate::Supported(instance.data(),6,&metadata);assert(instance==baseline);

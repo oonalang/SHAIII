@@ -10,7 +10,9 @@
 #include "../../Trigger/NativeProfile.h"
 
 namespace frame_rate {
-inline constexpr int unlockedCeiling=360;
+inline constexpr int unlockedCeiling=99999;
+inline constexpr int presentationRequest=360;
+inline constexpr std::uint64_t rateMask=(1ull<<17)-1;
 struct Options {
     bool unlock=false,custom=false,ultra=false;
     int regular=60,high=240;
@@ -19,7 +21,7 @@ struct Options {
     int ForLevel(int original,int level) const {return original>0?(ultra&&level>=5?high:custom?regular:original):original;}
 };
 inline int Fps(float value,int fallback,int minimum=30) {
-    return std::isfinite(value)&&value>=minimum?static_cast<int>(std::clamp(std::round(value),float(minimum),360.f)):fallback;
+    return std::isfinite(value)&&value>=minimum?static_cast<int>(std::clamp(std::round(value),float(minimum),float(unlockedCeiling))):fallback;
 }
 inline Options Normalize(bool unlock,bool custom,float regular,bool ultra,float high) {
     return {unlock,custom,ultra,Fps(regular,60),Fps(high,240)};
@@ -30,17 +32,19 @@ inline Options Configured(bool custom,float regular,bool ultra,float high) {
 inline Options MaximumOptions(bool enabled) {
     return Normalize(enabled,enabled,unlockedCeiling,enabled,unlockedCeiling);
 }
-inline std::atomic<std::uint32_t> settings{(60u<<3)|(120u<<12)};
+inline std::atomic<std::uint64_t> settings{(60ull<<3)|(120ull<<20)};
 inline std::atomic<int> reportedDisplayMaximum{0};
 inline std::atomic<bool> displayKnown{false};
+inline std::atomic<float> measuredSwapFps{0};
 inline std::atomic<bool> available{false};
 inline void Publish(Options value) {
     value=Normalize(value.unlock,value.custom,value.regular,value.ultra,value.high);
-    settings.store((value.unlock?1u:0u)|(value.custom?2u:0u)|(value.ultra?4u:0u)|(std::uint32_t(value.regular)<<3)|(std::uint32_t(value.high)<<12));
+    settings.store((value.unlock?1ull:0ull)|(value.custom?2ull:0ull)|(value.ultra?4ull:0ull)|
+        (std::uint64_t(value.regular)<<3)|(std::uint64_t(value.high)<<20));
 }
 inline Options Read() {
     const auto value=settings.load();
-    return Normalize(value&1,value&2,(value>>3)&511,value&4,(value>>12)&511);
+    return Normalize(value&1,value&2,(value>>3)&rateMask,value&4,(value>>20)&rateMask);
 }
 class DeviceState {
     void* instance_=nullptr;

@@ -6,6 +6,7 @@
 #include "Includes/Jni_Stuff.h"
 #include "Runtime/CurlRuntime.h"
 #include "Runtime/AndroidCompatibility.h"
+#include "Runtime/OverlaySchedule.h"
 
 #include "Noctivagous/StrEnc.h"
 #include "Noctivagous/json.hpp"
@@ -1392,17 +1393,29 @@ ImGuiIO* io = &ImGui::GetIO();
 float screenWidth = static_cast<float>(get_width());
 float screenHeight = static_cast<float>(get_height());
 io->DisplaySize = ImVec2(screenWidth, screenHeight);
+const double frameTime=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+static overlay_runtime::Timing timing;
+if(timing.Observe(frameTime)) frame_rate::measuredSwapFps.store(timing.fps,std::memory_order_relaxed);
+static overlay_runtime::Schedule schedule;
+static bool previousTouch=false;
+static ImVec2 previousTouchPosition(-1,-1);
+static int previousPhase=-1;
+bool urgent=false;
 
 
 auto Input_get_touchCount = (int (*)())(Class_Input__get_touchCount);
 io->AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosition && Input_get_touchCount() > 0) {
+const bool touching=Input_get_touchCount && Input_get_touchCount()>0;
+if (touching && Class_Input__GetTouch && Class_Input__get_mousePosition) {
     auto Input_GetTouch = (Touch(*)(uintptr_t, int))(Class_Input__GetTouch);
     auto Input_get_mousePosition = (Vector3(*)(uintptr_t))(Class_Input__get_mousePosition);
 
     Touch t0 = Input_GetTouch(Config.ImGuiMenu.thiz, 0);
     Vector3 mousePos = Input_get_mousePosition(Config.ImGuiMenu.thiz);
     ImVec2 mappedPos(mousePos.x, screenHeight - mousePos.y);
+    urgent=!previousTouch || previousPhase!=static_cast<int>(t0.m_Phase) ||
+        previousTouchPosition.x!=mappedPos.x || previousTouchPosition.y!=mappedPos.y;
+    previousTouchPosition=mappedPos;previousPhase=static_cast<int>(t0.m_Phase);
 
     io->AddMousePosEvent(mappedPos.x,mappedPos.y);
     switch (t0.m_Phase) {
@@ -1426,9 +1439,15 @@ if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosit
     }
 } else if (Input_get_touchCount) {
     io->AddMouseButtonEvent(0,false);
+    urgent=previousTouch;previousPhase=-1;
 }
+previousTouch=touching;
 
 
+const bool build=schedule.Due(frameTime,static_cast<int>(screenWidth),static_cast<int>(screenHeight),
+    reinterpret_cast<std::uintptr_t>(eglGetCurrentContext()),reinterpret_cast<std::uintptr_t>(surface),
+    urgent || !ImGui::GetDrawData(),Config.ExtraMenu.AntiFpsDrop);
+if(build) {
 ImGui_ImplOpenGL3_NewFrame();
 ImGui_ImplAndroid_NewFrame(static_cast<int>(screenWidth), static_cast<int>(screenHeight));
 ImGui::NewFrame();
@@ -1451,6 +1470,8 @@ frame_rate::Tick();
 KillDecorations::Tick();
 
 ImGui::Render();
+}
+if(ImGui::GetDrawData() && screenWidth>0 && screenHeight>0) {
       if (HIDEESP && old_eglSwapBuffers != nullptr) {
         EGLDisplay eglDpy = (EGLDisplay)dpy;
         EGLSurface eglSurface = (EGLSurface)surface;
@@ -1462,6 +1483,7 @@ ImGui::Render();
         ZEL_Shutdown();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     }
+}
   return old_eglSwapBuffers(dpy, surface);
 }
 

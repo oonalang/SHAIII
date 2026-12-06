@@ -37,6 +37,10 @@ static const char* Pages[]{"Visuals", "Movement", "Aim", "Memory", "Settings", "
 static void HomeTab();
 static void AboutTab();
 static void BuildTab();
+static float DisplayedFrameRate() {
+    const auto measured=frame_rate::measuredSwapFps.load(std::memory_order_relaxed);
+    return std::isfinite(measured) && measured>0?measured:ImGui::GetIO().Framerate;
+}
 
 
 static void Visuals() {
@@ -234,7 +238,7 @@ static void SystemControls() {
                 if(frame_rate::displayKnown.load())
                     ImGui::TextDisabled("Android refresh report: %d Hz",frame_rate::reportedDisplayMaximum.load());
             }
-            const float fps = ImGui::GetIO().Framerate;
+            const float fps = DisplayedFrameRate();
             ImGui::Text("%.0f FPS  /  %.2f ms per frame", fps, fps > 0 ? 1000.f / fps : 0.f);
         });
         ControlCard("Rendering", [] {
@@ -401,7 +405,7 @@ static std::vector<InfoItem> DeviceItems() {
     const ImGuiIO& io=ImGui::GetIO();
     char scr[48],fps[24];
     snprintf(scr,sizeof(scr),"%dx%d",(int)io.DisplaySize.x,(int)io.DisplaySize.y);
-    snprintf(fps,sizeof(fps),"%.0f FPS",io.Framerate);
+    snprintf(fps,sizeof(fps),"%.0f FPS",DisplayedFrameRate());
     const char* gl=(const char*)glGetString(GL_RENDERER);
     const ImU32 ink=IM_COL32(235,238,255,255);
     return {

@@ -11,6 +11,8 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <sys/mman.h>
+#include <unistd.h>
 
 using launcher_tracking::Address;
 using launcher_tracking::Point;
@@ -177,7 +179,21 @@ int main() {
         assert(simulator == prior);
     };
     Put(projectile, 0xB8, owner + 1);unchanged();Put(projectile, 0xB8, owner);
-    Put(simulator, 0x98, false);unchanged();Put(simulator, 0x98, true);
+    Put(simulator,0x98,false);Put(simulator,0x24,Point{10,0,0});
+    update(simulatorAddress,.1f,method);assert(std::fabs(Get<Point>(simulator,0x24).y)>1);
+    Put(simulator,0x98,true);
+    Put(projectile,0xD8,simulatorAddress+16);unchanged();Put(projectile,0xD8,simulatorAddress);
+    const auto page=static_cast<std::size_t>(sysconf(_SC_PAGESIZE));
+    auto* protectedSimulator=static_cast<unsigned char*>(mmap(nullptr,page,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0));
+    assert(protectedSimulator!=MAP_FAILED);
+    std::memcpy(protectedSimulator,simulator.data(),simulator.size());
+    const auto protectedAddress=reinterpret_cast<Address>(protectedSimulator);
+    readable.emplace_back(protectedAddress,page);Put(projectile,0xD8,protectedAddress);
+    std::array<unsigned char,0xD0> protectedBefore{};std::memcpy(protectedBefore.data(),protectedSimulator,protectedBefore.size());
+    assert(mprotect(protectedSimulator,page,PROT_READ)==0);
+    update(protectedAddress,.1f,method);
+    assert(std::memcmp(protectedBefore.data(),protectedSimulator,protectedBefore.size())==0);
+    Put(projectile,0xD8,simulatorAddress);munmap(protectedSimulator,page);
     Put(projectile, 0xA1, true);unchanged();Put(projectile, 0xA1, false);
     Put(projectile, 0x18D, true);unchanged();Put(projectile, 0x18D, false);
     Put(klass, 0x10, reinterpret_cast<Address>(otherClassName));unchanged();

@@ -200,20 +200,22 @@ Address NativeEnemyInFov(Address base, Address match, Address pawn, float fov) n
 
 bool NativeLauncherTargetPoint(Address base, Address match, Address target, Point3& point) noexcept {
     if (!base || !match || !target) return false;
+    if(EnemyMember(match,target)) return NativePawnPoint(base,target,point);
     if (Vehicles(match).Contains(target)) {
         point = Bind<Point3(*)(Object, Method)>(base, 0x6700AF4)(reinterpret_cast<Object>(target), nullptr);
         return Finite(point);
     }
-    return EnemyMember(match, target) && NativePawnPoint(base, target, point);
+    return false;
 }
 
 bool NativeLauncherTargetEligible(Address base, Address match, Address pawn, Address target,
                                  float fov, TrackingTargets targets) noexcept {
     if (!base || !match || !pawn || !target || target == pawn) return false;
-    const bool vehicle = Vehicles(match).Contains(target);
+    const bool player=IncludesTarget(targets,TrackingTargets::Players) && EnemyMember(match,target);
+    const bool vehicle=!player && IncludesTarget(targets,TrackingTargets::Vehicles) && Vehicles(match).Contains(target);
     if (vehicle) {
         if (!IncludesTarget(targets, TrackingTargets::Vehicles) || !VehicleEligible(base, VehicleContext(match,pawn), target)) return false;
-    } else if (!IncludesTarget(targets, TrackingTargets::Players) || !NativeEnemyAlive(match, target)) return false;
+    } else if (!player || !Alive(target)) return false;
     Point3 point{};
     if(vehicle) point=Bind<Point3(*)(Object, Method)>(base,0x6700AF4)(reinterpret_cast<Object>(target),nullptr);
     else if(!NativePawnPoint(base,target,point)) return false;
@@ -227,8 +229,8 @@ bool NativeLauncherTargetEligible(Address base, Address match, Address pawn, Add
 
 Address NativeAutoTrackPawn(Address base) noexcept {
     if (!base) return 0;
-    const auto brPawn = Bind<Address(*)(Object, Method)>(base, 0x8016060)(nullptr, nullptr);
-    return brPawn ? brPawn : Bind<Address(*)(Object, Method)>(base, 0x8012814)(nullptr, nullptr);
+    const auto pawn=Bind<Address(*)(Object,Method)>(base,0x8012814)(nullptr,nullptr);
+    return pawn?pawn:Bind<Address(*)(Object,Method)>(base,0x8016060)(nullptr,nullptr);
 }
 
 Address NativeAutoTrackTarget(const AutoTrackContext& context) noexcept {

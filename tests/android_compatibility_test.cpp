@@ -144,7 +144,7 @@ int main() {
         controller.Tick(&vm,true,1920,1080,now,activity,30);
         assert(frame_rate::reportedDisplayMaximum==static_cast<int>(report) && frame_rate::displayKnown);
         assert(surfaceRequests.back()==360);
-        frame_rate::Publish(frame_rate::MaximumOptions(true));frame_rate::Tick();assert(target==360);
+        frame_rate::Publish(frame_rate::MaximumOptions(true));frame_rate::Tick();assert(target==99999);
         const auto calls=surfaceRequests.size();controller.Tick(&vm,true,1920,1080,now+.5,activity,30);
         assert(surfaceRequests.size()==calls);now+=2;
     }
@@ -155,8 +155,8 @@ int main() {
     android_frame_pacing::Controller android9;
     const auto calls=surfaceRequests.size();displayRefresh=60;
     android9.Tick(&vm,true,1920,1080,0,activity,28);assert(surfaceRequests.size()==calls);
-    frame_rate::Publish(frame_rate::MaximumOptions(true));frame_rate::Tick();assert(target==360);
+    frame_rate::Publish(frame_rate::MaximumOptions(true));frame_rate::Tick();assert(target==99999);
     frame_rate::Publish(frame_rate::MaximumOptions(false));frame_rate::Tick();assert(target==60);
     assert(!exception && frames==0);
-    std::puts("Android compatibility: safe activity lookup, API 28/29 fallback, 360 FPS engine/surface requests despite 60 Hz or failed reports, pacing throttle and disable restoration passed");
+    std::puts("Android compatibility: safe activity lookup, API 28/29 fallback, 99,999 FPS engine and practical surface requests despite 60 Hz or failed reports, pacing throttle and disable restoration passed");
 }

@@ -145,7 +145,7 @@ static size_t Fingerprint() {
     v = v * 1315423911u + gSightInstances.size();
     v = v * 1315423911u + gKillInstances.size();
     v = v * 1315423911u + gResourceInstances.size();
-    v = v * 1315423911u + SnapshotWeaponSkinConfigs().size();
+    v = v * 1315423911u + WeaponSkinConfigCount();
     return v;
 }
 
@@ -725,11 +725,12 @@ inline void DrawPanel(float scale) {
     gScanRequested.store(true, std::memory_order_release);
 
 
-    const size_t uiFingerprint = Fingerprint();
-    if (!gDatabaseReady.load(std::memory_order_acquire) &&
-        uiFingerprint != 0 && uiFingerprint != gLastUiBuildFingerprint) {
-        gLastUiBuildFingerprint = uiFingerprint;
-        BuildDatabase();
+    if (!gDatabaseReady.load(std::memory_order_acquire)) {
+        const size_t uiFingerprint = Fingerprint();
+        if(uiFingerprint != 0 && uiFingerprint != gLastUiBuildFingerprint) {
+            gLastUiBuildFingerprint = uiFingerprint;
+            BuildDatabase();
+        }
     }
 
     static catalog_view::Filter<itemInfo> view;

@@ -19,7 +19,7 @@ Runtime calls now account for APIs introduced after Android 9:
 | Component | Android 9 behavior |
 | --- | --- |
 | Main UI and ESP | Use the existing EGL/OpenGL ES 3 rendering path. |
-| Maximum frame rate | Request the 360 FPS software ceiling through the game/Unity path. Display-mode queries are informational. Skip `Surface.setFrameRate`, which requires API 30. |
+| Maximum frame rate | Request the 99,999 FPS software ceiling through the game/Unity path. Display-mode queries are informational. Skip `Surface.setFrameRate`, which requires API 30. |
 | Activity lookup | Try Unity's public `currentActivity` first. The legacy lookup checks each JNI operation, clears failures and bounds iteration. A restricted or missing activity returns safely. |
 | Recording exclusion | Disabled below API 29 with an explanation in the UI. A failed separate-layer render falls back to normal overlay drawing rather than making the menu disappear. |
 | Preview swipe handle | Use the system-window bottom inset on Android 9. Android 10 gesture-inset calls are isolated in a guarded helper class. |

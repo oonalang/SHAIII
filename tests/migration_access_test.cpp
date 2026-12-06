@@ -45,7 +45,7 @@ int main() {
         frame_rate::displayKnown=display>0;
         migration::Tick(0,true);
         const auto fps=frame_rate::Read();
-        assert(fps.Active() && fps.Target()==360 && fps.ForLevel(60,5)==360 && fps.ForLevel(60,9)==360);
+        assert(fps.Active() && fps.Target()==99999 && fps.ForLevel(60,5)==99999 && fps.ForLevel(60,9)==99999);
     }
     Config.ExtraMenu.MaxFrameRate=false;migration::Tick(0,true);assert(!frame_rate::Read().Active());
     Config.ExtraMenu.MaxFrameRate=true;

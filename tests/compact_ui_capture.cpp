@@ -351,6 +351,23 @@ static void MultisampleCheck() {
     glBindFramebuffer(GL_FRAMEBUFFER,0);glDeleteFramebuffers(1,&fbo);glDeleteRenderbuffers(1,&buffer);
     std::puts("Frosted glass: multisample framebuffer resolve and framebuffer-state restoration passed");
 }
+static void CachedDrawCheck() {
+    Frame();Frame();
+    const auto read=[] {
+        std::vector<unsigned char> pixels(1280*720*4);
+        glReadPixels(0,0,1280,720,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());return pixels;
+    };
+    const auto before=read();
+    auto* data=ImGui::GetDrawData();
+    const auto frame=GImGui->FrameCount,vertices=data->TotalVtxCount;
+    for(int i=0;i<16;++i) {
+        Background(1280,720);
+        ImGui_ImplOpenGL3_RenderDrawData(data);
+        assert(glGetError()==GL_NO_ERROR && data->TotalVtxCount==vertices && GImGui->FrameCount==frame);
+    }
+    assert(read()==before);
+    std::puts("Cached overlay: repeated drawing without layout rebuild remains pixel-identical with live glass callbacks and valid GL state");
+}
 static ImVec2 AccessPoint(float x,float y) {return StudioUI::Add(StudioUI::AccessPosition,StudioUI::V(x,y));}
 static void AccessChecks(const std::filesystem::path& output) {
     AccessMode=true;AccessError.clear();
@@ -415,7 +432,8 @@ int main(int argc,char** argv) {
     StudioUI::Page=1;StudioUI::ContentVisible=true;io.DisplaySize=ImVec2(1280,720);io.DeltaTime=8.f;
     ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(1280,720);clay::Capture(1280,720,true,false,ImGui::GetTime());StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     Save(output/"video-later.ppm",1280,720);assert(glGetError()==GL_NO_ERROR);
-    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);DropdownChecks(output);MultisampleCheck();
+    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);DropdownChecks(output);CachedDrawCheck();MultisampleCheck();
     ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext();eglTerminate(display);
     std::puts("Destination UI: production controls and frosted shader rendered in six layouts; balanced stacks and GL state passed");
+    return 0;
 }

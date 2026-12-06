@@ -137,7 +137,7 @@ struct Controller {
                     const auto maximum=DisplayMaximum(env,current);
                     if(maximum>0) {frame_rate::reportedDisplayMaximum.store(maximum);frame_rate::displayKnown.store(true);}
                 }
-                const bool set=Prefer(env,current,enabled?static_cast<float>(frame_rate::unlockedCeiling):0.f,api);
+                const bool set=Prefer(env,current,enabled?static_cast<float>(frame_rate::presentationRequest):0.f,api);
                 if(set) applied=enabled;
             }
             Ok(env);env->PopLocalFrame(nullptr);

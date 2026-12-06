@@ -45,15 +45,15 @@ The old hooks mixed frame-rate levels, FPS values and a boolean lobby-policy met
 
 The Maximum frame rate control now:
 
-1. Requests the older build's 360 FPS software ceiling independently of Android's reported display refresh rate.
+1. Requests a 99,999 FPS software ceiling independently of Android's reported display refresh rate.
 2. Publishes that ceiling to the verified game frame-rate callbacks. Display-mode queries are informational.
 3. Applies Unity `Application.set_targetFrameRate` immediately and intercepts later game requests while enabled.
-4. Requests the same content frame rate through `Surface.setFrameRate` on supported Android versions. A 60 Hz report cannot become a 60 FPS surface preference.
+4. Uses a separate 360 FPS presentation hint through `Surface.setFrameRate` on supported Android versions. A 60 Hz report cannot become a 60 FPS surface preference.
 5. Restores the latest native game request and clears the surface preference when disabled or access expires.
 
 Level-returning callbacks return a level; FPS-returning callbacks return FPS. Native metadata/static placeholders are preserved. Installation validates the six game callbacks and Unity getter/setter, retries missing hooks without reinstalling successful ones, and rejects a different library base after installation. Android JNI work is throttled to once every two seconds, with bounded traversal and local-reference cleanup. Missing Android APIs fall back to the Unity/game path.
 
-The settings page distinguishes the requested FPS ceiling, Android's refresh report and the measured overlay frame rate. The display query does not cap the engine or surface request. Android per-app policy, hardware, battery/thermal limits, game pacing or GPU load can still constrain delivered FPS. No phone was attached for live FPS measurement. See [the display-report regression repair](FRAME_RATE_REGRESSION.md).
+The settings page distinguishes the requested FPS ceiling, Android's refresh report and measured game-swap timing. The display query does not cap the engine or surface request. Android per-app policy, hardware, battery/thermal limits, game pacing or GPU load can still constrain delivered FPS. No phone was attached for live FPS measurement. See [the display-report regression repair](FRAME_RATE_REGRESSION.md) and [the later runtime work reductions](SMOOTH_RUNTIME_REVIEW.md).
 
 ## ESP and crosshair
 

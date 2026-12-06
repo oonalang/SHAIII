@@ -116,7 +116,8 @@ int main(int argc,char** argv) {
     mpPawn = pawn;
     assert(NativeAutoTrackPawn(base) == pawn);
     brPawn = At(teammate);
-    assert(NativeAutoTrackPawn(base) == brPawn);
+    assert(NativeAutoTrackPawn(base) == pawn);
+    mpPawn=0;assert(NativeAutoTrackPawn(base)==brPawn);mpPawn=pawn;
     brPawn = 0;
     assert(NativeAutoTrackPawn(base) == pawn);
     for (std::size_t i = 0; i < vehicles.size(); ++i) {

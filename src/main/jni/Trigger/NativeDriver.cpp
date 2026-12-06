@@ -212,7 +212,7 @@ void DecidePreparedInput(void* owner, void* param) {
         detected.store(FireMode::Unsupported,std::memory_order_release);
         observedComponent.store(0,std::memory_order_release);
         ViewRay ray;
-        PrepareViewRay(settings.showDot,settings.showDot,ray);
+        PrepareViewRay(false,false,ray);
         return;
     }
     const auto pawn = Field<std::uintptr_t>(controller, 0x70);
@@ -257,7 +257,7 @@ void DecidePreparedInput(void* owner, void* param) {
         status.store(RuntimeStatus::Ready,std::memory_order_release);
         decisionStatus.store(DecisionStatus::Manual,std::memory_order_release);
         ViewRay ray;
-        PrepareViewRay(settings.showDot,settings.showDot,ray);
+        PrepareViewRay(false,false,ray);
         return;
     }
     const auto stateMachine = Field<std::uintptr_t>(weapon,0x170);
@@ -330,7 +330,7 @@ void DecidePreparedInput(void* owner, void* param) {
     status.store(RuntimeStatus::Ready,std::memory_order_release);
     ViewRay ray;
     const bool needTarget = NeedsTargetQuery(settings,frame,local.controller);
-    const bool rayReady = PrepareViewRay(settings.showDot || needTarget,settings.showDot,ray);
+    const bool rayReady = PrepareViewRay(needTarget,false,ray);
     frame.contextValid = frame.contextValid && (!needTarget || rayReady);
     NativeTargetQueries queries(library,match,pawn);
     TargetResult target = TargetResult::InvalidRay;
