@@ -4,6 +4,7 @@
 #include "Includes/obfuscate.h"
 #include "Includes/Utils.h"
 #include "Includes/Jni_Stuff.h"
+#include "Runtime/CurlRuntime.h"
 
 #include "Noctivagous/StrEnc.h"
 #include "Noctivagous/json.hpp"
@@ -1699,6 +1700,7 @@ void native_Init(JNIEnv *env, jclass clazz, jobject mContext) {
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     VM = vm;
+    curl_runtime::Initialize();
             ZEL_SetVM(vm);
 
     std::thread(Init_Thread).detach();

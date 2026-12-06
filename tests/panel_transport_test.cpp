@@ -10,6 +10,13 @@ int main(int argc,char** argv) {
         assert(ParsePanelResponse(200,body).failure==Failure::Rejected);
     assert(ParsePanelResponse(403,R"({"status":false,"reason":"Access key expired"})").error=="Access key expired");
     assert(ParsePanelResponse(426,R"({"status":false,"reason":"Client update required"})").error=="Client update required");
+    const auto missing=ParsePanelResponse(404,"<html>Not Found</html>");
+    assert(missing.failure==Failure::Transient && missing.payload.empty() && missing.signature.empty());
+    assert(missing.error.find("login endpoint was not found (HTTP 404)")!=std::string::npos);
+    assert(ParsePanelResponse(410,"gone").failure==Failure::Transient);
+    assert(ParsePanelResponse(302,"redirect").failure==Failure::Transient);
+    assert(ParsePanelResponse(404,R"({"status":false,"reason":"Access key rejected"})").failure==Failure::Rejected);
+    assert(ParsePanelResponse(404,R"({"status":false,"reason":"Access key rejected"})").error=="Access key rejected");
     assert(ParsePanelResponse(503,"unavailable").failure==Failure::Transient);
     assert(ParsePanelResponse(429,"rate limit").failure==Failure::Transient);
     assert(ParsePanelResponse(200,std::string(16385,'x')).failure==Failure::Rejected);
@@ -25,5 +32,5 @@ int main(int argc,char** argv) {
         assert(response.failure==Failure::Rejected && response.error=="Access key rejected");
         std::puts("Live SHAI panel: HTTPS v2 request accepted; deliberately invalid key rejected with panel JSON; no user key or device binding used");
     }
-    std::puts("Panel transport: correct endpoint, signed-v2 format, actionable rejection, HTTP failure classes and response limits passed");
+    std::puts("Panel transport: correct endpoint, signed-v2 format, actionable rejection, missing/redirected route handling and response limits passed");
 }

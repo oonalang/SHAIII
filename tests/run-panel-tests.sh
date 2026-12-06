@@ -7,6 +7,9 @@ compile() {
     "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer "$@" -lcrypto -lpthread -o "$output/test"
 }
 run() { ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}" "$output/test" "$@"; }
+compile -Wl,--wrap=curl_global_init "$project_dir/tests/curl_runtime_test.cpp" "$project_dir/tests/curl_runtime_worker.cpp"
+run
+run --fail
 compile "$project_dir/tests/license_session_test.cpp"
 run
 compile "$project_dir/tests/license_runtime_test.cpp" "$project_dir/src/main/jni/Security/LicenseRuntime.cpp"

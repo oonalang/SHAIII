@@ -15,6 +15,7 @@
 #if defined(__ANDROID__) && !defined(STUDIO_STANDALONE_PREVIEW)
 #include <jni.h>
 #include <curl/curl.h>
+#include "../Runtime/CurlRuntime.h"
 #include "../ImGui/stb_image.h"
 #include "UiAssetCa.h"
 #endif
@@ -118,6 +119,7 @@ std::size_t Receive(char* ptr,std::size_t size,std::size_t count,void* user) {
     transfer.bytes.append(ptr,length);return length;
 }
 std::string Fetch(const std::string& url,const std::string& ca,std::size_t maximum) {
+    if(curl_runtime::Initialize()!=CURLE_OK) return {};
     auto* curl=curl_easy_init();if(!curl) return {};
     Transfer transfer{{},maximum};
     curl_easy_setopt(curl,CURLOPT_URL,url.c_str());

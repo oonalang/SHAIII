@@ -1,10 +1,14 @@
 #include "PanelTransport.h"
+#include "../Runtime/CurlRuntime.h"
 #include "../Noctivagous/json.hpp"
 #include <curl/curl.h>
 #include <openssl/ssl.h>
 #include <openssl/pem.h>
 #include <openssl/err.h>
 #include <limits>
+#if defined(__ANDROID__) && !defined(SHAI_PANEL_HOST_FIXTURE)
+#include <android/log.h>
+#endif
 #ifdef __ANDROID__
 #include "../UI/UiAssetCa.h"
 #include <dirent.h>
@@ -55,13 +59,39 @@ std::string Reason(const nlohmann::json& value,const char* fallback) {
     }
     return fallback;
 }
+void ReportFailure(CURL* curl,long status,CURLcode result) {
+#if defined(__ANDROID__) && !defined(SHAI_PANEL_HOST_FIXTURE)
+    char* type=nullptr;
+    char* peer=nullptr;
+    curl_easy_getinfo(curl,CURLINFO_CONTENT_TYPE,&type);
+    curl_easy_getinfo(curl,CURLINFO_PRIMARY_IP,&peer);
+    const auto safe=[](const char* value) {
+        std::string text;
+        if(value) for(std::size_t i=0;i<96 && value[i];++i) {
+            const auto ch=static_cast<unsigned char>(value[i]);
+            text.push_back(ch>=32 && ch<127?static_cast<char>(ch):'?');
+        }
+        return text.empty()?std::string("unknown"):text;
+    };
+    const auto media=safe(type),address=safe(peer);
+    __android_log_print(ANDROID_LOG_WARN,"SHAI-Panel","url=%s http=%ld curl=%d type=%s peer=%s",
+        panelEndpoint,status,static_cast<int>(result),media.c_str(),address.c_str());
+#else
+    (void)curl;(void)status;(void)result;
+#endif
+}
 }
 Response ParsePanelResponse(long status,const std::string& body) {
     if(status>=500 || status==429 || status==408) return {Failure::Transient,{}, {},"SHAI panel is temporarily unavailable. Try again."};
     if(body.size()>responseLimit) return {Failure::Rejected,{}, {},"SHAI panel response is too large."};
     const auto value=nlohmann::json::parse(body,nullptr,false);
-    if(!value.is_object() || !value.contains("status") || !value["status"].is_boolean())
+    if(!value.is_object() || !value.contains("status") || !value["status"].is_boolean()) {
+        if(status==404 || status==410)
+            return {Failure::Transient,{}, {},"SHAI login endpoint was not found (HTTP "+std::to_string(status)+"). Retry or contact panel support."};
+        if(status>=300 && status<400)
+            return {Failure::Transient,{}, {},"SHAI login endpoint redirected (HTTP "+std::to_string(status)+"). Contact panel support."};
         return {Failure::Rejected,{}, {},"SHAI panel returned an invalid response (HTTP "+std::to_string(status)+")."};
+    }
     if(status!=200 || !value["status"].get<bool>())
         return {Failure::Rejected,{}, {},Reason(value,"SHAI panel rejected this request.")};
     if(!value.contains("data") || !value["data"].is_object()) return {Failure::Rejected,{}, {},"SHAI panel returned an invalid session."};
@@ -75,11 +105,18 @@ Response ParsePanelResponse(long status,const std::string& body) {
 }
 Response FetchPanel(const Request& request) {
     if(!Credentials(request.key,request.serial) || !Hex(request.nonce)) return {Failure::Rejected,{}, {},"Invalid license request."};
+    if(curl_runtime::Initialize()!=CURLE_OK) return {Failure::Transient,{}, {},"Unable to initialize the SHAI connection."};
     auto* curl=curl_easy_init();if(!curl) return {Failure::Transient,{}, {},"Unable to initialize the SHAI connection."};
     auto* key=curl_easy_escape(curl,request.key.c_str(),0);
     auto* serial=curl_easy_escape(curl,request.serial.c_str(),0);
-    auto* headers=curl_slist_append(nullptr,"Content-Type: application/x-www-form-urlencoded");
-    if(!key || !serial || !headers) {
+    curl_slist* headers=nullptr;
+    bool headersReady=true;
+    for(const auto* header:{"Content-Type: application/x-www-form-urlencoded","Accept: application/json","Cache-Control: no-cache"}) {
+        auto* next=curl_slist_append(headers,header);
+        if(!next) {headersReady=false;break;}
+        headers=next;
+    }
+    if(!key || !serial || !headersReady) {
         curl_free(key);curl_free(serial);curl_slist_free_all(headers);curl_easy_cleanup(curl);
         return {Failure::Transient,{}, {},"Unable to prepare the SHAI connection."};
     }
@@ -94,6 +131,7 @@ Response FetchPanel(const Request& request) {
     curl_easy_setopt(curl,CURLOPT_POST,1L);curl_easy_setopt(curl,CURLOPT_POSTFIELDS,fields.c_str());
     curl_easy_setopt(curl,CURLOPT_POSTFIELDSIZE,static_cast<long>(fields.size()));
     curl_easy_setopt(curl,CURLOPT_HTTPHEADER,headers);
+    curl_easy_setopt(curl,CURLOPT_HTTP_VERSION,long(CURL_HTTP_VERSION_1_1));
     curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,Receive);curl_easy_setopt(curl,CURLOPT_WRITEDATA,&body);
     curl_easy_setopt(curl,CURLOPT_SSL_VERIFYPEER,1L);curl_easy_setopt(curl,CURLOPT_SSL_VERIFYHOST,2L);
 #ifdef __ANDROID__
@@ -105,10 +143,12 @@ Response FetchPanel(const Request& request) {
 #endif
     curl_easy_setopt(curl,CURLOPT_FOLLOWLOCATION,0L);
     curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,8L);curl_easy_setopt(curl,CURLOPT_TIMEOUT,20L);
-    curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);curl_easy_setopt(curl,CURLOPT_USERAGENT,"SHAI/1.0");
+    curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);curl_easy_setopt(curl,CURLOPT_USERAGENT,"SHAI/1.1");
     const auto result=curl_easy_perform(curl);long status=0;curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status);
+    auto response=result==CURLE_OK?ParsePanelResponse(status,body):
+        Response{Failure::Transient,{}, {},std::string("SHAI connection failed: ")+curl_easy_strerror(result)};
+    if(response.failure!=Failure::None) ReportFailure(curl,status,result);
     curl_slist_free_all(headers);curl_easy_cleanup(curl);
-    if(result!=CURLE_OK) return {Failure::Transient,{}, {},std::string("SHAI connection failed: ")+curl_easy_strerror(result)};
-    return ParsePanelResponse(status,body);
+    return response;
 }
 }
