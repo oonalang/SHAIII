@@ -39,7 +39,18 @@ int main() {
     assert(pickup::Read().fast && std::fabs(pickup::Read().range-2.4f)<.001f);
     assert(hitbox::Read().enabled && std::fabs(hitbox::Read().scale-3.2f)<.001f);
     assert(recovery_timing::Read().revive && recovery_timing::Read().medicine && recovery_timing::Read().armor);
+    Config.ExtraMenu.MaxFrameRate=true;
+    for(const int display:{0,60,90,120,144,165,240}) {
+        frame_rate::reportedDisplayMaximum=display;
+        frame_rate::displayKnown=display>0;
+        migration::Tick(0,true);
+        const auto fps=frame_rate::Read();
+        assert(fps.Active() && fps.Target()==360 && fps.ForLevel(60,5)==360 && fps.ForLevel(60,9)==360);
+    }
+    Config.ExtraMenu.MaxFrameRate=false;migration::Tick(0,true);assert(!frame_rate::Read().Active());
+    Config.ExtraMenu.MaxFrameRate=true;
     license_test::allowed=false;migration::Tick(0,false);
+    assert(!frame_rate::Read().Active());
     assert(!recovery_timing::Requested());
     assert(!license::Allows(license::Capability::Features));
     assert(!recovery_timing::Requested());

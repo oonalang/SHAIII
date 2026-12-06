@@ -120,7 +120,8 @@ struct Controller {
     double next=0;
     bool applied=false,previous=false;
     int width=0,height=0;
-    template<class Activity> void Tick(JavaVM* vm,bool enabled,int w,int h,double now,Activity activity) {
+    template<class Activity> void Tick(JavaVM* vm,bool enabled,int w,int h,double now,Activity activity,
+                                      int api=android_compat::ApiLevel()) {
         if(!vm || (!enabled && !applied)) return;
         if(enabled==previous && w==width && h==height && now<next) return;
         previous=enabled;width=w;height=h;next=now+2;
@@ -134,9 +135,9 @@ struct Controller {
             if(Ok(env) && current) {
                 if(enabled) {
                     const auto maximum=DisplayMaximum(env,current);
-                    if(maximum>0) {frame_rate::displayMaximum.store(maximum);frame_rate::displayKnown.store(true);}
+                    if(maximum>0) {frame_rate::reportedDisplayMaximum.store(maximum);frame_rate::displayKnown.store(true);}
                 }
-                const bool set=Prefer(env,current,enabled?static_cast<float>(frame_rate::displayMaximum.load()):0.f);
+                const bool set=Prefer(env,current,enabled?static_cast<float>(frame_rate::unlockedCeiling):0.f,api);
                 if(set) applied=enabled;
             }
             Ok(env);env->PopLocalFrame(nullptr);

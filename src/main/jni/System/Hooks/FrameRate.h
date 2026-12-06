@@ -10,10 +10,12 @@
 #include "../../Trigger/NativeProfile.h"
 
 namespace frame_rate {
+inline constexpr int unlockedCeiling=360;
 struct Options {
     bool unlock=false,custom=false,ultra=false;
     int regular=60,high=240;
     bool Active() const {return unlock||custom||ultra;}
+    int Target() const {return ultra?high:custom?regular:unlockedCeiling;}
     int ForLevel(int original,int level) const {return original>0?(ultra&&level>=5?high:custom?regular:original):original;}
 };
 inline int Fps(float value,int fallback,int minimum=30) {
@@ -25,8 +27,11 @@ inline Options Normalize(bool unlock,bool custom,float regular,bool ultra,float 
 inline Options Configured(bool custom,float regular,bool ultra,float high) {
     return Normalize(true,custom,regular,ultra,high);
 }
+inline Options MaximumOptions(bool enabled) {
+    return Normalize(enabled,enabled,unlockedCeiling,enabled,unlockedCeiling);
+}
 inline std::atomic<std::uint32_t> settings{(60u<<3)|(120u<<12)};
-inline std::atomic<int> displayMaximum{120};
+inline std::atomic<int> reportedDisplayMaximum{0};
 inline std::atomic<bool> displayKnown{false};
 inline std::atomic<bool> available{false};
 inline void Publish(Options value) {
@@ -49,7 +54,7 @@ public:
         if(instance_!=instance) {instance_=instance;std::memcpy(original_.data(),data,original_.size());changed_=false;}
         if(options.Active()) {
             int mp=0,br=0;std::memcpy(&mp,original_.data()+4,4);std::memcpy(&br,original_.data()+8,4);
-            const int limit=options.ultra?options.high:options.custom?options.regular:240;
+            const int limit=options.Target();
             mp=std::max(mp,limit);br=std::max(br,limit);
             data[0]=data[12]=1;std::memcpy(data+4,&mp,4);std::memcpy(data+8,&br,4);changed_=true;
         } else if(changed_) {std::memcpy(data,original_.data(),original_.size());changed_=false;}
@@ -106,14 +111,14 @@ inline void ApplicationSet(void* object,int target,const void* info) {
     gameRequested.store(target,std::memory_order_release);
     requestSeen.store(true,std::memory_order_release);
     const auto options=Current();
-    if(options.Active()) target=options.ultra?options.high:options.custom?options.regular:displayMaximum.load();
+    if(options.Active()) target=options.Target();
     if(originalApplicationSet) originalApplicationSet(object,target,info);
 }
 inline void Tick() {
     if(!available.load(std::memory_order_acquire) || !originalApplicationSet || !applicationGet) return;
     const auto options=Current();
     if(options.Active()) {
-        const int target=options.ultra?options.high:options.custom?options.regular:displayMaximum.load();
+        const int target=options.Target();
         if(!applicationApplied && !requestSeen.exchange(true,std::memory_order_acq_rel))
             gameRequested.store(applicationGet(nullptr,nullptr),std::memory_order_release);
         if(!applicationApplied || appliedTarget!=target) {

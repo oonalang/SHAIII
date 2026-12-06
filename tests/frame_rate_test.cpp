@@ -56,6 +56,18 @@ int main() {
     assert(frame_rate::Supported(instance.data(),6,&metadata)==5 && instance==baseline);
     frame_rate::ApplicationSet(instance.data(),60,&metadata);assert(seenTarget==60 && seenMetadata==&metadata);
     Publish(Normalize(true,true,144,true,144));frame_rate::Tick();assert(seenTarget==144);
+    for(const int display:{0,60,90,120,144,165,240}) {
+        frame_rate::reportedDisplayMaximum=display;
+        Publish(frame_rate::MaximumOptions(true));frame_rate::Tick();
+        assert(seenTarget==360 && frame_rate::Ultra(instance.data(),9,&metadata)==360 &&
+            frame_rate::Value(instance.data(),5,0,&metadata)==360);
+        frame_rate::ApplicationSet(instance.data(),60,&metadata);
+        assert(seenTarget==360 && seenMetadata==&metadata);
+    }
+    int configuredMp=0,configuredBr=0;
+    std::memcpy(&configuredMp,instance.data()+0x44,4);std::memcpy(&configuredBr,instance.data()+0x48,4);
+    assert(configuredMp==360 && configuredBr==360);
+    Publish(Normalize(true,false,60,false,240));frame_rate::Tick();assert(seenTarget==360);
     license_test::allowed=false;frame_rate::Tick();assert(seenTarget==60);
     assert(frame_rate::Ultra(instance.data(),9,&metadata)==90 && frame_rate::Value(instance.data(),9,0,&metadata)==60);
     frame_rate::Supported(instance.data(),6,&metadata);assert(instance==baseline);

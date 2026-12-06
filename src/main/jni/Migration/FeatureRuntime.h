@@ -76,9 +76,7 @@ inline void Tick(std::uintptr_t base, bool validSession) {
         static_cast<launcher_tracking::Targets>(Config.Aim.LauncherTargets + 1));
     recovery_timing::Publish(validSession && Config.ExtraMenu.Revive, validSession && Config.ExtraMenu.Medicine,
         validSession && Config.ExtraMenu.FastArmorPlate);
-    const auto display=frame_rate::displayMaximum.load();
-    frame_rate::Publish(frame_rate::Normalize(validSession && Config.ExtraMenu.MaxFrameRate,
-        validSession && Config.ExtraMenu.MaxFrameRate,display,validSession && Config.ExtraMenu.MaxFrameRate,display));
+    frame_rate::Publish(frame_rate::MaximumOptions(validSession && Config.ExtraMenu.MaxFrameRate));
     if (validSession && (!attempted || !previous)) {attempted = true; Start(base);}
     if (validSession && Config.Aim.LauncherTracking && !launcher_tracking::available.load()) Start(base);
     if (validSession && recovery_timing::Requested() && !recovery_timing::available.load()) Start(base);

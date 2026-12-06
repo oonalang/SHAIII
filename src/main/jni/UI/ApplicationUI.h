@@ -229,8 +229,11 @@ static void SystemControls() {
         ControlCard("Performance", [] {
             Toggle("Anti FPS drop", &Config.ExtraMenu.AntiFpsDrop);
             Toggle("Maximum frame rate", &Config.ExtraMenu.MaxFrameRate);
-            if(Config.ExtraMenu.MaxFrameRate && frame_rate::displayKnown.load())
-                ImGui::TextDisabled("Display supports up to %d Hz",frame_rate::displayMaximum.load());
+            if(Config.ExtraMenu.MaxFrameRate) {
+                ImGui::TextDisabled("Requested ceiling: %d FPS",frame_rate::unlockedCeiling);
+                if(frame_rate::displayKnown.load())
+                    ImGui::TextDisabled("Android refresh report: %d Hz",frame_rate::reportedDisplayMaximum.load());
+            }
             const float fps = ImGui::GetIO().Framerate;
             ImGui::Text("%.0f FPS  /  %.2f ms per frame", fps, fps > 0 ? 1000.f / fps : 0.f);
         });
