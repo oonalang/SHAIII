@@ -2,6 +2,8 @@
 #include "../../Trigger/NativeDriver.h"
 #include "EspSnapshot.h"
 #include "EspHealthBars.h"
+#include "EspNames.h"
+#include "../../System/Hooks/MovementSpeed.h"
 #include "FTools/Icon.h"
 #include <cstdio>
 #include <limits>
@@ -17,15 +19,11 @@ int totalBots=0,totalEnemies=0;
 
 static inline void ApplySpeedhack() {
     if(!m_unity) return;
-    static float lastAppliedScale = 1.0f;
-    const float targetScale = (speedHackMultiplier <= 0.0f) ? 1.0f : speedHackMultiplier;
-    if (fabsf(targetScale - lastAppliedScale) <= 0.001f) return;
-
-    auto Time_set_timeScale = reinterpret_cast<void (*)(float)>(Class_Time_set_timeScale);
-    if (!Time_set_timeScale) return;
-
-    Time_set_timeScale(targetScale);
-    lastAppliedScale = targetScale;
+    static movement_speed::TimeState state;
+    const auto target=movement_speed::Publish(Config.ExtraMenu.Speedhack && license::Allows(license::Capability::Features),Config.ExtraMenu.SpeedhackValue);
+    state.Apply(target,[](float value) {
+        reinterpret_cast<void(*)(void*,float,const void*)>(Class_Time_set_timeScale)(nullptr,value,nullptr);
+    });
 }
 
 static bool EspFinite(Vector3 value) {
@@ -188,9 +186,10 @@ void DrawAimLine(ImDrawList* draw,int sWidth,int sHeight) {
 
 void DrawESP(ImDrawList* draw,int sWidth,int sHeight,float density) {
     ApplySpeedhack();
+    static esp_names::Cache names;
     totalBots=totalEnemies=0;
     if(!draw || !Config.ESPMenu.Esp || !m_unity || sWidth<=0 || sHeight<=0 ||
-        !license::Allows(license::Capability::Features)) return;
+        !license::Allows(license::Capability::Features)) {names.Clear();return;}
     uintptr_t match=0,local=0;
     Camera* camera=nullptr;
     Vector3 position{};
@@ -198,13 +197,21 @@ void DrawESP(ImDrawList* draw,int sWidth,int sHeight,float density) {
     const bool drawPawns=Config.ESPMenu.Alert || Config.ESPMenu.isPlayerLine || Config.ESPMenu.Box ||
         Config.ESPMenu.Health || Config.ESPMenu.Name || Config.ESPMenu.Distance;
     if(drawPawns || Config.ESPMenu.Count) {
-    if(!EspContext(match,local,camera,position,enemies)) return;
+    if(!EspContext(match,local,camera,position,enemies)) {names.Clear();return;}
+    if(Config.ESPMenu.Name) names.Begin(match,local,ImGui::GetTime(),Config.ExtraMenu.AntiFpsDrop);else names.Clear();
     const bool battleRoyale=Config.ESPMenu.Health &&
         reinterpret_cast<uintptr_t(*)(void*,const void*)>(m_unity+0x8016060)(nullptr,nullptr)==local;
     if(!std::isfinite(density) || density<=0) density=160;
-    const float barWidth=std::clamp(density/3.2f,32.f,180.f);
-    const float barHeight=barWidth*.07f,fontSize=std::clamp(density/30.f,10.f,24.f);
+    const float fontSize=std::clamp(density/30.f,10.f,24.f),scale=esp_layout::Scale(density);
     const float lineWidth=std::isfinite(Config.sESPMenuLineScale.lineSize)?std::clamp(Config.sESPMenuLineScale.lineSize,1.f,8.f):1.f;
+    struct Colors {ImU32 line,box,name,distance;};
+    const Colors palette[]{
+        {ToColor(Config.sColorsESPPLAYER.LinePLAYER),ToColor(Config.sColorsESPPLAYER.BoxPLAYER),ToColor(Config.sColorsESPPLAYER.NamePLAYER),ToColor(Config.sColorsESPPLAYER.DistancePLAYER)},
+        {ToColor(Config.sColorsESPBOT.LineBOT),ToColor(Config.sColorsESPBOT.BoxBOT),ToColor(Config.sColorsESPBOT.NameBOT),ToColor(Config.sColorsESPBOT.DistanceBOT)}};
+    auto* font=ImGui::GetFont();
+    const auto textWidth=[&](const std::string& value) {return font->CalcTextSizeA(fontSize,std::numeric_limits<float>::max(),0,value.c_str()).x;};
+    static const std::string botName="BOT";
+    const float botWidth=Config.ESPMenu.Name?textWidth(botName):0;
     for(std::size_t i=0;i<enemies.count;++i) {
         esp_snapshot::Pawn pawn;
         const auto address=enemies.entries[i];
@@ -218,38 +225,39 @@ void DrawESP(ImDrawList* draw,int sWidth,int sHeight,float density) {
         const float distanceSquared=delta.x*delta.x+delta.y*delta.y+delta.z*delta.z;
         if(!std::isfinite(distanceSquared) || distanceSquared>250000 || !EspProject(camera,head,headScreen) || !EspProject(camera,root,rootScreen)) continue;
         const ImVec2 headPoint(headScreen.x,sHeight-headScreen.y),rootPoint(rootScreen.x,sHeight-rootScreen.y);
+        esp_layout::Box box;
+        if(!esp_layout::Bounds(headPoint,rootPoint,density,box)) continue;
+        const auto& colors=palette[pawn.bot?1:0];
         char distanceLabel[16]{};
         if(Config.ESPMenu.Alert || Config.ESPMenu.Distance)
             std::snprintf(distanceLabel,sizeof(distanceLabel),"%dM",static_cast<int>(std::sqrt(distanceSquared)));
         if(Config.ESPMenu.Alert && isOutsideScreen(headPoint,ImVec2(sWidth,sHeight))) {
-            const auto dot=pushToScreenBorder(headPoint,ImVec2(sWidth,sHeight),static_cast<int>(sHeight/32.4f));
-            const auto text=pushToScreenBorder(headPoint,ImVec2(sWidth,sHeight),-static_cast<int>(sHeight/30.f));
-            draw->AddCircleFilled(dot,sHeight/10.8f,IM_COL32(255,128,0,128),32);
-            draw->AddText(nullptr,25,ImVec2(text.x-20,text.y-15),IM_COL32_WHITE,distanceLabel);
+            const auto dot=pushToScreenBorder(headPoint,ImVec2(sWidth,sHeight),-static_cast<int>(std::ceil(8*scale)));
+            const auto text=pushToScreenBorder(headPoint,ImVec2(sWidth,sHeight),-static_cast<int>(std::ceil(20*scale)));
+            draw->AddCircleFilled(dot,6*scale,IM_COL32(255,160,48,220),12);
+            draw->AddText(nullptr,fontSize,ImVec2(text.x-12*scale,text.y-6*scale),IM_COL32_WHITE,distanceLabel);
         }
         if(Config.ESPMenu.isPlayerLine) {
             const ImVec2 start(sWidth*.5f,Config.ESPMenu.Target==LineTarget::Top?80.f:
                 Config.ESPMenu.Target==LineTarget::Center?sHeight*.5f:static_cast<float>(sHeight));
             draw->AddLine(start,Config.ESPMenu.Target==LineTarget::Bottom?rootPoint:headPoint,
-                ToColor(pawn.bot?Config.sColorsESPBOT.LineBOT:Config.sColorsESPPLAYER.LinePLAYER),lineWidth);
+                colors.line,lineWidth);
         }
+        if(!box.Visible(sWidth,sHeight)) continue;
         if(Config.ESPMenu.Box) {
-            const float height=std::fabs(rootPoint.y-headPoint.y),width=height*.65f;
-            draw->AddRect(ImVec2(headPoint.x-width*.5f,headPoint.y),ImVec2(headPoint.x+width*.5f,headPoint.y+height),
-                ToColor(pawn.bot?Config.sColorsESPBOT.BoxBOT:Config.sColorsESPPLAYER.BoxPLAYER),0,0,2);
+            esp_layout::Draw(draw,box,colors.box);
         }
         if(Config.ESPMenu.Health) {
-            esp_health::Draw(draw,headPoint,rootPoint,pawn,battleRoyale,density);
+            esp_health::Draw(draw,box,pawn,battleRoyale,density);
         }
         if(Config.ESPMenu.Name) {
-            auto name=pawn.bot?std::string("BOT"):esp_snapshot::Name(pawn);
-            if(name.empty()) name="UNKNOWN";
-            draw->AddText(nullptr,fontSize,ImVec2(headPoint.x-barWidth/3,headPoint.y-barHeight*5),
-                ToColor(pawn.bot?Config.sColorsESPBOT.NameBOT:Config.sColorsESPPLAYER.NamePLAYER),name.c_str());
+            const auto& name=pawn.bot?botName:names.Get(address,pawn,esp_snapshot::Name);
+            const float width=pawn.bot?botWidth:names.Width(address,font,fontSize,textWidth);
+            draw->AddText(nullptr,fontSize,ImVec2(box.Center()-width*.5f,box.lo.y-fontSize-3*scale),colors.name,name.c_str());
         }
         if(Config.ESPMenu.Distance) {
-            draw->AddText(nullptr,fontSize,ImVec2(headPoint.x+barWidth/3,headPoint.y-barHeight*5),
-                ToColor(pawn.bot?Config.sColorsESPBOT.DistanceBOT:Config.sColorsESPPLAYER.DistancePLAYER),distanceLabel);
+            const float width=font->CalcTextSizeA(fontSize,std::numeric_limits<float>::max(),0,distanceLabel).x;
+            draw->AddText(nullptr,fontSize,ImVec2(box.Center()-width*.5f,box.hi.y+3*scale),colors.distance,distanceLabel);
         }
     }
     }

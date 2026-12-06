@@ -87,6 +87,7 @@ inline size_t gLastUiBuildFingerprint = 0;
 inline bool gHasSelectedSkin = false;
 inline itemInfo gSelectedSkin{};
 inline std::string gSelectedName;
+inline std::unordered_map<int,itemInfo> gAppliedSkins;
 inline int gRarityFilter = 0;
 inline bool gSearchKeyboard = false;
 
@@ -239,15 +240,20 @@ static std::vector<int> SelectedAliases(const itemInfo& skin) {
         auto* f = reinterpret_cast<WeaponSkinFields*>(reinterpret_cast<uintptr_t>(ws) + 0x10);
         if (!Valid(f)) continue;
         const bool match = (int)f->ID == skin.WeaponConf[2] ||
-                           (int)f->WeaponID == skin.WeaponConf[0] ||
-                           (int)f->BRWeaponID == skin.WeaponConf[0] ||
-                           f->BrSkinWeaponID == skin.WeaponConf[0];
+                           (skin.WeaponConf[4]>0 && (int)f->ID==skin.WeaponConf[4]);
         if (!match) continue;
-        add((int)f->ID);
         add((int)f->WeaponID);
         add((int)f->BRWeaponID);
         add(f->BrSkinWeaponID);
     }
+    return ids;
+}
+
+static std::vector<int> WeaponAliases(const itemInfo& skin) {
+    auto ids=SelectedAliases(skin);
+    ids.erase(std::remove_if(ids.begin(),ids.end(),[&](int id) {
+        return id==skin.WeaponConf[2] && id!=skin.WeaponConf[0];
+    }),ids.end());
     return ids;
 }
 
@@ -414,23 +420,23 @@ static bool BuildDatabase() {
         }
 
         int fx = 0, invModel = 0, rawModel = 0;
-        void* mini = nullptr; void* small = nullptr; void* sprite = nullptr; void* square = nullptr;
+        std::uint16_t mini=0,small=0,sprite=0,square=0;
         auto ri = resourceById.find(confId);
         if (ri != resourceById.end()) {
             auto* rf = reinterpret_cast<ItemResourceFields*>(reinterpret_cast<uintptr_t>(ri->second) + 0x10);
             if (Valid(rf)) {
                 fx = rf->FxAssetID; invModel = rf->InventoryModelID; rawModel = rf->ModelAssetIDRaw;
-                mini = rf->UIMiniSpriteName; small = rf->UISmallSpriteName;
-                sprite = rf->UISpriteName; square = rf->UISquareSpriteName;
+                mini = rf->UIMiniSpriteNameIndex; small = rf->UISmallSpriteNameIndex;
+                sprite = rf->UISpriteNameIndex; square = rf->UISquareSpriteNameIndex;
             }
         }
 
         const bool isMythic = cf->ColorID == 5;
-        const std::array<int, 31> mythicAttach = BuildMythicAttach(confId, baseId, isMythic);
+        const std::array<int, 31> mythicAttach = BuildMythicAttach(confId, cf->DefWeaponSkinID, isMythic);
 
         built.push_back({
             tagged,
-            {baseId, assetGroupId, weaponIconId, baseId + 200},
+            {baseId, assetGroupId, weaponIconId, 0},
             {baseId, (int)cf->ColorID, confId, cf->DefaultKillBrocast, cf->DefWeaponSkinID},
             {extraAlias, mythicArmor, mythicSight, deadReplay, killEffect},
             {assetGroupId, selectedFireId, originalFireId},
@@ -465,6 +471,7 @@ static void ApplyToCurrentInstances(const itemInfo& skin) {
     const int itemId = skin.Item2Inventory[0];
     const int lootId = skin.Item2Inventory[3];
     const std::vector<int> aliases = SelectedAliases(skin);
+    const std::vector<int> weapons = WeaponAliases(skin);
     auto matches = [&](int id) {
         return std::find(aliases.begin(), aliases.end(), id) != aliases.end();
     };
@@ -527,35 +534,39 @@ static void ApplyToCurrentInstances(const itemInfo& skin) {
         }
     }
 
+    ItemResourceFields sourceResource{};
+    uintptr_t selectedResource=0;
+    for(void* object:s.resource) {
+        ItemResourceFields data{};
+        if(managed_read::Read(reinterpret_cast<uintptr_t>(object),0x10,data) && data.ID==skinId) {
+            sourceResource=data;selectedResource=reinterpret_cast<uintptr_t>(object);break;
+        }
+    }
+    if(selectedResource) skin_models::Register(aliases,selectedResource,skinId);
     for (void* v : s.resource) {
         if (!Valid(v)) continue;
         auto* f = reinterpret_cast<ItemResourceFields*>(reinterpret_cast<uintptr_t>(v) + 0x10);
-        if (!Valid(f) || !matches(f->ID)) continue;
-        f->FxAssetID = skin.ItemResInt[0];
-        f->InventoryModelID = skin.ItemResInt[1];
-        f->ModelAssetIDRaw = skin.ItemResInt[2];
-        f->UIMiniSpriteName = skin.ItemRes[0];
-        f->UISmallSpriteName = skin.ItemRes[1];
-        f->UISpriteName = skin.ItemRes[2];
-        f->UISquareSpriteName = skin.ItemRes[3];
+        if (!Valid(f) || !matches(f->ID) || (skin.ItemResInt[1]<=0 && skin.ItemResInt[2]<=0)) continue;
+        if(selectedResource) skin_models::Apply(reinterpret_cast<uintptr_t>(v),sourceResource);
     }
 
     {
         std::lock_guard<std::mutex> lock(gEffectMutex);
-        gActiveKillEffects.clear();
-        gActiveFireEffects.clear();
-        gActiveBulletEffects.clear();
-        gActiveBroadcastEffects.clear();
-        MapRuntimeValue(gActiveKillEffects, aliases, skin.WeaponExtra[4]);
-        MapRuntimeValue(gActiveFireEffects, aliases, skin.WeaponAsset[1]);
-
-
-        MapRuntimeValue(gActiveBulletEffects, aliases, skin.WeaponAsset[1]);
-        MapRuntimeValue(gActiveBroadcastEffects, aliases, skin.WeaponConf[3]);
+        for(const auto id:weapons) {
+            gActiveKillEffects.erase(id);gActiveFireEffects.erase(id);
+            gActiveBulletEffects.erase(id);gActiveBroadcastEffects.erase(id);
+        }
+        if(skin.WeaponConf[1]==5) {
+            MapRuntimeValue(gActiveKillEffects, weapons, skin.WeaponExtra[4]);
+            MapRuntimeValue(gActiveFireEffects, weapons, skin.WeaponAsset[1]);
+            MapRuntimeValue(gActiveBulletEffects, weapons, skin.WeaponAsset[1]);
+            MapRuntimeValue(gActiveBroadcastEffects, weapons, skin.WeaponConf[3]);
+        }
     }
 
-    ApplyMythicAttachments({baseId, extraId, skinId, itemId, lootId}, skin.MythicAttach);
-    KillDecorations::SelectWeapon(skinId, aliases);
+    if(skin.WeaponConf[1]==5) ApplyMythicAttachments({baseId,extraId,skinId,itemId,lootId,skin.WeaponConf[4]},skin.MythicAttach);
+    else ClearMythicAttachments({baseId,extraId,skinId,itemId,lootId,skin.WeaponConf[4]});
+    KillDecorations::RegisterWeapon(baseId,skinId,skin.Item2Inventory[2],weapons,skin.WeaponConf[1]==5,skin.WeaponConf[3]);
 }
 
 static void SelectSkin(const itemInfo& skin) {
@@ -564,6 +575,7 @@ static void SelectSkin(const itemInfo& skin) {
         gSelectedSkin = skin;
         gSelectedName = skin.itemName;
         gHasSelectedSkin = true;
+        gAppliedSkins[skin.WeaponConf[0]]=skin;
     }
     ApplyToCurrentInstances(skin);
 }
@@ -578,9 +590,11 @@ static int CurrentWeaponId() {
 static int ResolveEffect(void* instance, EffectGetter original,
                          const std::unordered_map<int, int>& values) {
     const int id = CurrentWeaponId();
-    std::lock_guard<std::mutex> lock(gEffectMutex);
-    auto it = values.find(id);
-    if (it != values.end() && it->second > 0) return it->second;
+    {
+        std::lock_guard<std::mutex> lock(gEffectMutex);
+        auto it = values.find(id);
+        if (it != values.end() && it->second > 0) return it->second;
+    }
     return original ? original(instance) : 0;
 }
 
@@ -606,6 +620,7 @@ static void Worker() {
 
 
         if (!gScanRequested.load(std::memory_order_acquire)) continue;
+        KillDecorations::RefreshCatalog(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
 
         const size_t current = Fingerprint();
         if (current == 0) {
@@ -626,14 +641,12 @@ static void Worker() {
         if (BuildDatabase())
             lastBuiltFingerprint = current;
 
-        itemInfo selected;
-        bool have = false;
+        std::vector<itemInfo> applied;
         {
             std::lock_guard<std::mutex> lock(gSelectionMutex);
-            have = gHasSelectedSkin;
-            if (have) selected = gSelectedSkin;
+            for(const auto& item:gAppliedSkins) applied.push_back(item.second);
         }
-        if (have) ApplyToCurrentInstances(selected);
+        for(const auto& selected:applied) ApplyToCurrentInstances(selected);
     }
 }
 
@@ -671,6 +684,7 @@ inline bool InstallRuntimeOnly() {
     }
     const uintptr_t base = Tools::GetBaseAddress("libunity.so");
     if (!base) { gRuntimeInstalled.store(false); return false; }
+    skin_models::Install(base);
 
     InstallOne(base, kCurrentKillEffect, (void*)HookKillEffect, (void**)&gOrigKillEffect);
     InstallOne(base, kCurrentFireEffect, (void*)HookFireEffect, (void**)&gOrigFireEffect);
@@ -723,15 +737,7 @@ inline void DrawPanel(float scale) {
         [](const itemInfo& item) {return RarityFromName(item.itemName);});
     const auto& db=*view.database;
     const float buttonH = std::max(36.0f, 42.0f * scale);
-    if (ImGui::CollapsingHeader("Kill cosmetics")) {
-        itemInfo selected;
-        {
-            std::lock_guard<std::mutex> lock(gSelectionMutex);
-            selected = gSelectedSkin;
-        }
-        KillDecorations::DrawControls(Tools::GetBaseAddress("libunity.so"),
-            selected.WeaponConf[2], SelectedAliases(selected), selected.Item2Inventory[2]);
-    }
+    ImGui::TextDisabled("Kill cosmetics follow the equipped mythic weapon.");
     ImGui::SetNextItemWidth(-145.0f * scale);
     if (ImGui::InputText("##SKINHAX_SEARCH", searchQuery, sizeof(searchQuery))) {}
     if (ImGui::IsItemClicked() || ImGui::IsItemActive()) gSearchKeyboard = true;

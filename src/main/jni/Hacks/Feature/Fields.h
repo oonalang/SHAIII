@@ -1,5 +1,8 @@
 #pragma once
 #include "CROWEXE/antiprocobf.hpp"
+#include <cstddef>
+#include <cstdint>
+#include "SkinModels.h"
 
 
 struct WeaponSkinFields {
@@ -187,17 +190,7 @@ struct RoleConfFields {
 RoleConfFields* roleFields;
 
 
-struct ItemResourceFields {
-   void *UISmallSpriteName;
-    void *UIMiniSpriteName;
-         void *UISpriteName;
-    void *UISquareSpriteName;
-    int FxAssetID;
-    int ID;
-    int InventoryModelID;
-    int ModelAssetIDRaw;
-    uintptr_t AvatarModelID;
-};
+using ItemResourceFields=skin_models::Resource;
 ItemResourceFields* itemFields;
 
 struct WeaponConfFields {
@@ -222,10 +215,10 @@ struct WeaponConfFields {
      int DefWeaponSkinID;
      int DefaultKillBrocast;
      uint ID;
+     int IsDouble;
      int WinnerCircleWeaponMountType;
-     void *EnableCamoBeta;
      void *ChangeColorStr;
-     void *EnableCamoBeta2;
+     void *EnableCamoBeta;
      void *LOCID_Desc;
      void *LOCID_Name;
      void *ModelRotation;
@@ -234,6 +227,11 @@ struct WeaponConfFields {
 
 };
 WeaponConfFields* weaponconfFields;
+static_assert(offsetof(WeaponConfFields,ID)==0x20);
+static_assert(offsetof(WeaponConfFields,LOCID_Name)==0x48);
+static_assert(offsetof(ItemResourceFields,ID)==0xc);
+static_assert(offsetof(ItemResourceFields,InventoryModelID)==0x10);
+static_assert(offsetof(ItemResourceFields,ModelAssetIDRaw)==0x14);
 
 
 struct Item2InventoryFields {
@@ -400,7 +398,7 @@ struct itemInfo {
 
     std::array<int, 31> MythicAttach;
     std::array<int, 3> ItemResInt;
-    std::array<void *, 4> ItemRes;
+    std::array<std::uint16_t, 4> ItemRes;
 };
 std::vector<itemInfo> itemData;
 

@@ -11,16 +11,15 @@
 
 std::unordered_map<int, int> activeWeaponSkins;
 std::unordered_map<int, std::array<int, 31>> activeMythicAttachments;
-std::array<int, 31> activeMythicAttachFallback{};
-std::unordered_map<uint, uint> runtimeAttachMythicById;
+inline std::recursive_mutex mythicStateMutex;
+inline std::unordered_map<std::uintptr_t,uint> attachmentOwners;
+inline std::unordered_map<int,int> mythicWeaponOwners,activeNativeSkins;
 std::unordered_map<uint64_t, int> runtimeAttachResolveCache;
 std::unordered_map<uint64_t, bool> loadoutPreviewTiles;
 std::unordered_map<uint, int> attachmentTypeCache;
 std::unordered_map<uint64_t, void*> weaponPartConfCache;
 size_t attachTypeIndexed = 0;
 size_t partConfIndexed = 0;
-uint runtimeAttachWeaponId = 0;
-uint runtimeAttachSkinId = 0;
 
 std::vector<void*> weaponPartAssetInstance;
 std::vector<void*> weaponSkinConfigInstance;
@@ -145,6 +144,7 @@ inline bool AttachPtr(const void* ptr)
 
 inline void IndexAttachmentTypes()
 {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
     std::lock_guard<std::mutex> lock(mythicCollectorMutex);
     if (attachmentConfInstance.size() < attachTypeIndexed) {
         attachmentTypeCache.clear();
@@ -164,6 +164,7 @@ inline void IndexAttachmentTypes()
 
 inline int GetAttachmentType(uint attachId)
 {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
     IndexAttachmentTypes();
 
     auto found = attachmentTypeCache.find(attachId);
@@ -196,7 +197,7 @@ inline bool IsRealMythicAttachSkin(uint mythicId)
 inline int RealMythicFromArray(Array<int>* ids, int slot)
 {
     const int len = AttachPtr(ids) ? ids->getLength() : 0;
-    if (slot < 0 || len <= slot || len > 64)
+    if (slot < 0 || len <= slot+1 || len > 64)
         return 0;
 
 
@@ -226,6 +227,7 @@ inline int RealMythicForType(WeaponSkinFields* fields, int attachType)
 
 inline int ResolveRealMythicAttach(uint weaponId, int attachType)
 {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
     if (weaponId == 0 || attachType <= 0)
         return 0;
 
@@ -237,11 +239,10 @@ inline int ResolveRealMythicAttach(uint weaponId, int attachType)
         if (!AttachPtr(fields))
             continue;
 
-        const bool match =
-            fields->ID == weaponId ||
-            fields->WeaponID == weaponId ||
-            fields->BRWeaponID == weaponId ||
-            (uint)fields->BrSkinWeaponID == weaponId;
+        const auto selected=activeWeaponSkins.find(static_cast<int>(weaponId));
+        const auto native=activeNativeSkins.find(static_cast<int>(weaponId));
+        const bool match=(selected!=activeWeaponSkins.end() && fields->ID==static_cast<uint>(selected->second)) ||
+            (native!=activeNativeSkins.end() && fields->ID==static_cast<uint>(native->second));
         if (!match)
             continue;
 
@@ -250,7 +251,8 @@ inline int ResolveRealMythicAttach(uint weaponId, int attachType)
             return mythicId;
     }
 
-    const uint weaponIds[] = {runtimeAttachSkinId, weaponId};
+    const auto selected=activeWeaponSkins.find(static_cast<int>(weaponId));
+    const uint weaponIds[] = {selected==activeWeaponSkins.end()?0u:static_cast<uint>(selected->second), weaponId};
     for (uint id : weaponIds) {
         if (id == 0)
             continue;
@@ -275,38 +277,17 @@ inline int ResolveRealMythicAttach(uint weaponId, int attachType)
 
 inline int ActiveMythicAttachFor(uint weaponId, int attachType)
 {
-    if (attachType <= 0 || attachType >= 31)
-        return 0;
-
-    auto active = activeMythicAttachments.find((int)weaponId);
-    if (active != activeMythicAttachments.end() &&
-        active->second[attachType] > 0) {
-        const int selected = active->second[attachType];
-        if (IsRealMythicAttachSkin((uint)selected))
-            return selected;
-
-        const int resolved = ResolveRealMythicAttach(weaponId, attachType);
-        if (resolved > 0)
-            return resolved;
-
-        return selected;
-    }
-
-    const uint64_t key =
-        ((uint64_t)weaponId << 8) | (uint64_t)attachType;
-    auto cached = runtimeAttachResolveCache.find(key);
-    if (cached != runtimeAttachResolveCache.end())
-        return cached->second;
-
-    const int resolved = ResolveRealMythicAttach(weaponId, attachType);
-    if (resolved > 0) {
-        runtimeAttachResolveCache[key] = resolved;
-        return resolved;
-    }
-
-    const int fallback = activeMythicAttachFallback[attachType];
-    runtimeAttachResolveCache[key] = fallback;
-    return fallback;
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
+    if(attachType<=0 || attachType>=31) return 0;
+    const auto active=activeMythicAttachments.find(static_cast<int>(weaponId));
+    if(active==activeMythicAttachments.end() || active->second[attachType]<=0) return 0;
+    const int selected=active->second[attachType];
+    if(IsRealMythicAttachSkin(static_cast<uint>(selected))) return selected;
+    const auto key=(static_cast<std::uint64_t>(weaponId)<<8)|static_cast<std::uint64_t>(attachType);
+    const auto cached=runtimeAttachResolveCache.find(key);
+    if(cached!=runtimeAttachResolveCache.end()) return cached->second;
+    const int resolved=ResolveRealMythicAttach(weaponId,attachType);
+    return runtimeAttachResolveCache[key]=resolved>0?resolved:selected;
 }
 
 inline bool IsWeaponItemId(uint itemId)
@@ -316,18 +297,35 @@ inline bool IsWeaponItemId(uint itemId)
 
 inline int ActiveAttachForContext(uint weaponId, int attachType)
 {
-    const int selected = ActiveMythicAttachFor(weaponId, attachType);
-    if (selected > 0 ||
-        runtimeAttachWeaponId == 0 ||
-        runtimeAttachWeaponId == weaponId) {
-        return selected;
-    }
+    return ActiveMythicAttachFor(weaponId,attachType);
+}
 
-    return ActiveMythicAttachFor(runtimeAttachWeaponId, attachType);
+inline uint AttachmentOwner(const void* item) {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
+    const auto found=attachmentOwners.find(reinterpret_cast<std::uintptr_t>(item));
+    return found==attachmentOwners.end()?0:found->second;
+}
+inline void SetAttachmentOwner(const void* item,uint weapon) {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
+    if(!item) return;
+    const auto key=reinterpret_cast<std::uintptr_t>(item);
+    if(!weapon) {attachmentOwners.erase(key);return;}
+    if(attachmentOwners.size()>=4096 && !attachmentOwners.count(key)) attachmentOwners.clear();
+    attachmentOwners[key]=weapon;
+}
+inline bool HasLoadoutPreview(uint weapon,uint attach) {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
+    return loadoutPreviewTiles.count((static_cast<std::uint64_t>(weapon)<<32)|attach)!=0;
+}
+inline void SetLoadoutPreview(uint weapon,uint attach,bool enabled) {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
+    const auto key=(static_cast<std::uint64_t>(weapon)<<32)|attach;
+    if(enabled) loadoutPreviewTiles[key]=true;else loadoutPreviewTiles.erase(key);
 }
 
 inline uint PatchAttachMythic(void* attachItem, uint weaponId)
 {
+    SetAttachmentOwner(attachItem,weaponId);
     if (!AttachPtr(attachItem))
         return 0;
 
@@ -339,9 +337,6 @@ inline uint PatchAttachMythic(void* attachItem, uint weaponId)
 
     if (selected > 0 && current != next)
         *(uint*)((uintptr_t)attachItem + 0x18) = next;
-    if (next > 0)
-        runtimeAttachMythicById[attachId] = next;
-
     return next;
 }
 
@@ -352,6 +347,7 @@ inline uint64_t LoadoutTileKey(uint weaponId, uint attachId)
 
 inline uint ActiveWeaponSkinId(int weaponId)
 {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
     auto found = activeWeaponSkins.find(weaponId);
     return found != activeWeaponSkins.end() && found->second > 0
         ? (uint)found->second
@@ -360,6 +356,7 @@ inline uint ActiveWeaponSkinId(int weaponId)
 
 inline void IndexWeaponParts()
 {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
     std::lock_guard<std::mutex> lock(mythicCollectorMutex);
     if (weaponPartAssetInstance.size() < partConfIndexed) {
         weaponPartConfCache.clear();
@@ -383,6 +380,7 @@ inline void IndexWeaponParts()
 
 inline void* FindWeaponPartConf(uint weaponId, int partId)
 {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
     if (weaponId == 0 || partId <= 0)
         return nullptr;
 
@@ -396,21 +394,10 @@ inline void* FindWeaponPartConf(uint weaponId, int partId)
 
 inline uint ActiveWeaponPartSkinId(int weaponId, int partId)
 {
-    if (partId <= 0)
-        return 0;
-
-
-    uint skinId = ActiveWeaponSkinId(weaponId);
-    if (skinId > 0 && FindWeaponPartConf(skinId, partId) != nullptr)
-        return skinId;
-
-
-    if (runtimeAttachSkinId > 0 &&
-        FindWeaponPartConf(runtimeAttachSkinId, partId) != nullptr) {
-        return runtimeAttachSkinId;
-    }
-
-    return 0;
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
+    if(partId<=0) return 0;
+    const auto skin=ActiveWeaponSkinId(weaponId);
+    return skin && FindWeaponPartConf(skin,partId)?skin:0;
 }
 
 
@@ -439,6 +426,7 @@ inline void* hook_Weapon_InitPart(
         partId = *(int*)((uintptr_t)partInfo + 0x20);
         oldSkin = *(uint*)((uintptr_t)partInfo + 0x28);
 
+        SetAttachmentOwner(partInfo,rawWeaponId?static_cast<uint>(rawWeaponId):static_cast<uint>(getterWeaponId));
         selectedSkin = ActiveWeaponPartSkinId(rawWeaponId, partId);
         if (selectedSkin == 0 && getterWeaponId != rawWeaponId)
             selectedSkin = ActiveWeaponPartSkinId(getterWeaponId, partId);
@@ -479,8 +467,6 @@ inline void hook_AttachmentGroupNew_Ctor(
     bool isPreConditionSatisfied)
 {
     const int attachType = GetAttachmentType(attachId);
-    if (IsWeaponItemId(weaponId))
-        runtimeAttachWeaponId = weaponId;
 
     const int selected = ActiveAttachForContext(weaponId, attachType);
     const uint next = selected > 0 ? (uint)selected : mythicSkinId;
@@ -516,8 +502,6 @@ inline void hook_AttachmentGroupNew_ItemCtor(
     bool isAttachTypeTrans,
     bool isPreConditionSatisfied)
 {
-    if (IsWeaponItemId(weaponId))
-        runtimeAttachWeaponId = weaponId;
 
     PatchAttachMythic(attachItem, weaponId);
 
@@ -552,20 +536,10 @@ inline int hook_AttachmentGroupNew_GetColorId(void* instance)
 
     const uint attachId = *(uint*)((uintptr_t)item + 0x10);
     const uint weaponId = *(uint*)((uintptr_t)instance + 0x1C);
-    auto preview = loadoutPreviewTiles.find(
-        LoadoutTileKey(weaponId, attachId));
-    const bool hasPreview =
-        preview != loadoutPreviewTiles.end() && preview->second;
+    const bool hasPreview=HasLoadoutPreview(weaponId,attachId);
 
     if (hasPreview)
         return 5;
-
-    if (colorId == 5) {
-        void* conf = *(void**)((uintptr_t)instance + 0x30);
-        return AttachPtr(conf)
-            ? *(uint8_t*)((uintptr_t)conf + 0x41)
-            : 0;
-    }
 
     return colorId;
 }
@@ -585,8 +559,13 @@ inline void hook_LoadoutAttachItem_SetData(
 
     if (AttachPtr(attachInfo)) {
         weaponId = *(uint*)((uintptr_t)attachInfo + 0x1C);
+        if(!ActiveWeaponSkinId(static_cast<int>(weaponId))) {
+            if(orig_LoadoutAttachItem_SetData) orig_LoadoutAttachItem_SetData(instance,attachInfo,panel);
+            return;
+        }
         item = *(void**)((uintptr_t)attachInfo + 0x10);
         if (AttachPtr(item)) {
+            SetAttachmentOwner(item,weaponId);
             attachId = *(uint*)((uintptr_t)item + 0x10);
             attachType = GetAttachmentType(attachId);
         }
@@ -600,12 +579,9 @@ inline void hook_LoadoutAttachItem_SetData(
             uiMythic = IsRealMythicAttachSkin((uint)selected)
                 ? (uint)selected
                 : previewSkin;
-            loadoutPreviewTiles.emplace(
-                LoadoutTileKey(weaponId, attachId),
-                true);
+            SetLoadoutPreview(weaponId,attachId,true);
         } else {
-            loadoutPreviewTiles.erase(
-                LoadoutTileKey(weaponId, attachId));
+            SetLoadoutPreview(weaponId,attachId,false);
         }
 
         if (AttachPtr(item) &&
@@ -647,9 +623,11 @@ inline void hook_LoadoutAttachItem_SetData(
         return;
     }
 
-    activeMythicAttachments[(int)weaponId][attachType] =
-        (int)partItemId;
-    runtimeAttachMythicById[attachId] = partItemId;
+    {
+        std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
+        activeMythicAttachments[static_cast<int>(weaponId)][attachType]=static_cast<int>(partItemId);
+    }
+
 
     if (*(uint*)((uintptr_t)item + 0x18) != partItemId)
         *(uint*)((uintptr_t)item + 0x18) = partItemId;
@@ -671,8 +649,6 @@ inline void hook_BRWeaponAttachItemData_Ctor(
     uint dmzItemId)
 {
     const int attachType = GetAttachmentType(attachId);
-    if (IsWeaponItemId(weaponActorId))
-        runtimeAttachWeaponId = weaponActorId;
 
     const int selected =
         ActiveAttachForContext(weaponActorId, attachType);
@@ -700,26 +676,18 @@ inline void hook_AttachItem_Ctor(
     int skinId,
     uint mythicSkinId)
 {
+    SetAttachmentOwner(instance,0);
     const int attachType = GetAttachmentType(itemId);
-    if (attachType == 0 && IsWeaponItemId(itemId))
-        runtimeAttachWeaponId = itemId;
 
     const int selected =
-        ActiveAttachForContext(runtimeAttachWeaponId, attachType);
-    auto cached = runtimeAttachMythicById.find(itemId);
-    const uint next = selected > 0
-        ? (uint)selected
-        : (mythicSkinId > 0
-            ? mythicSkinId
-            : (cached != runtimeAttachMythicById.end()
-                ? cached->second
-                : 0));
+        ActiveAttachForContext(AttachmentOwner(instance), attachType);
+    const uint next = selected > 0 ? static_cast<uint>(selected) : mythicSkinId;
 
     if (orig_AttachItem_Ctor != nullptr)
         orig_AttachItem_Ctor(instance, itemId, skinId, next);
 
     if (next > 0) {
-        runtimeAttachMythicById[itemId] = next;
+
         if (AttachPtr(instance) && *(uint*)((uintptr_t)instance + 0x18) != next)
             *(uint*)((uintptr_t)instance + 0x18) = next;
     }
@@ -732,25 +700,16 @@ inline void hook_AttachItem_SetData(
     uint mythicSkinId)
 {
     const int attachType = GetAttachmentType(itemId);
-    if (attachType == 0 && IsWeaponItemId(itemId))
-        runtimeAttachWeaponId = itemId;
 
     const int selected =
-        ActiveAttachForContext(runtimeAttachWeaponId, attachType);
-    auto cached = runtimeAttachMythicById.find(itemId);
-    const uint next = selected > 0
-        ? (uint)selected
-        : (mythicSkinId > 0
-            ? mythicSkinId
-            : (cached != runtimeAttachMythicById.end()
-                ? cached->second
-                : 0));
+        ActiveAttachForContext(AttachmentOwner(instance), attachType);
+    const uint next = selected > 0 ? static_cast<uint>(selected) : mythicSkinId;
 
     if (orig_AttachItem_SetData != nullptr)
         orig_AttachItem_SetData(instance, itemId, skinId, next);
 
     if (next > 0) {
-        runtimeAttachMythicById[itemId] = next;
+
         if (AttachPtr(instance) && *(uint*)((uintptr_t)instance + 0x18) != next)
             *(uint*)((uintptr_t)instance + 0x18) = next;
     }
@@ -766,25 +725,16 @@ inline void hook_AttachItem_SetMythicSkinID(
         itemId = *(uint*)((uintptr_t)instance + 0x10);
 
     const int attachType = GetAttachmentType(itemId);
-    if (attachType == 0 && IsWeaponItemId(itemId))
-        runtimeAttachWeaponId = itemId;
 
     const int selected =
-        ActiveAttachForContext(runtimeAttachWeaponId, attachType);
-    auto cached = runtimeAttachMythicById.find(itemId);
-    const uint next = selected > 0
-        ? (uint)selected
-        : (mythicSkinId > 0
-            ? mythicSkinId
-            : (cached != runtimeAttachMythicById.end()
-                ? cached->second
-                : 0));
+        ActiveAttachForContext(AttachmentOwner(instance), attachType);
+    const uint next = selected > 0 ? static_cast<uint>(selected) : mythicSkinId;
 
     if (orig_AttachItem_SetMythicSkinID != nullptr)
         orig_AttachItem_SetMythicSkinID(instance, skinId, next);
 
     if (next > 0) {
-        runtimeAttachMythicById[itemId] = next;
+
         if (AttachPtr(instance) && *(uint*)((uintptr_t)instance + 0x18) != next)
             *(uint*)((uintptr_t)instance + 0x18) = next;
     }
@@ -797,8 +747,9 @@ inline void hook_AttachItem_CopyEquipped(void* instance, void* item)
         attachId = *(uint*)((uintptr_t)item + 0x3C);
 
     const int attachType = GetAttachmentType(attachId);
-    const int selected =
-        ActiveAttachForContext(runtimeAttachWeaponId, attachType);
+    const auto owner=AttachmentOwner(item);
+    SetAttachmentOwner(instance,owner);
+    const int selected=ActiveAttachForContext(owner,attachType);
 
     if (orig_AttachItem_CopyEquipped != nullptr)
         orig_AttachItem_CopyEquipped(instance, item);
@@ -816,7 +767,7 @@ inline uint hook_AttachItem_GetModelAttachId(void* instance)
             *(uint*)((uintptr_t)instance + 0x10);
         const int attachType = GetAttachmentType(attachId);
         const int selected =
-            ActiveAttachForContext(runtimeAttachWeaponId, attachType);
+            ActiveAttachForContext(AttachmentOwner(instance), attachType);
         if (IsRealMythicAttachSkin((uint)selected))
             return (uint)selected;
     }
@@ -833,8 +784,6 @@ inline void hook_AttachSkinData_Ctor(
     uint mythicSkinId)
 {
     const int attachType = GetAttachmentType((uint)skinId);
-    if (IsWeaponItemId(blueprintWeaponId))
-        runtimeAttachWeaponId = blueprintWeaponId;
 
     const int selected =
         ActiveAttachForContext(blueprintWeaponId, attachType);
@@ -854,9 +803,10 @@ inline void hook_AttachSkinData_Ctor(
 
 inline std::array<int, 31> BuildMythicAttach(
     int confId,
-    int baseId,
+    int nativeSkinId,
     bool isMythic)
 {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
     std::array<int, 31> result{};
 
     for (void* weaponSkin : SnapshotWeaponSkinConfigs()) {
@@ -868,11 +818,8 @@ inline std::array<int, 31> BuildMythicAttach(
         if (!AttachPtr(fields))
             continue;
 
-        const bool match =
-            (int)fields->ID == confId ||
-            (int)fields->WeaponID == baseId ||
-            (int)fields->BRWeaponID == baseId ||
-            fields->BrSkinWeaponID == baseId;
+        const bool match=static_cast<int>(fields->ID)==confId ||
+            (nativeSkinId>0 && static_cast<int>(fields->ID)==nativeSkinId);
         if (!match)
             continue;
 
@@ -914,21 +861,27 @@ struct AttachWeaponIds {
     int skinId;
     int itemId;
     int lootId;
+    int nativeSkinId=0;
 };
+
+inline void RemoveMythicWeapon(int base) {
+    for(auto at=mythicWeaponOwners.begin();at!=mythicWeaponOwners.end();) {
+        if(at->second==base) {
+            activeWeaponSkins.erase(at->first);activeMythicAttachments.erase(at->first);activeNativeSkins.erase(at->first);
+            at=mythicWeaponOwners.erase(at);
+        } else ++at;
+    }
+}
 
 inline void ApplyMythicAttachments(
     const AttachWeaponIds& ids,
     const std::array<int, 31>& mythicAttach)
 {
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
 
-
-    activeWeaponSkins.clear();
-    activeMythicAttachments.clear();
-    runtimeAttachMythicById.clear();
+    RemoveMythicWeapon(ids.baseId);
     runtimeAttachResolveCache.clear();
     loadoutPreviewTiles.clear();
-    runtimeAttachWeaponId = 0;
-    runtimeAttachSkinId = ids.skinId > 0 ? (uint)ids.skinId : 0;
 
     const std::array<int, 5> keys = {
         ids.baseId,
@@ -942,6 +895,7 @@ inline void ApplyMythicAttachments(
         if (key <= 0)
             continue;
 
+        mythicWeaponOwners[key]=ids.baseId;activeNativeSkins[key]=ids.nativeSkinId;
         activeMythicAttachments[key] = mythicAttach;
         if (ids.skinId > 0)
             activeWeaponSkins[key] = ids.skinId;
@@ -954,46 +908,27 @@ inline void ApplyMythicAttachments(
         if (!AttachPtr(fields)) continue;
         const bool selected =
             (ids.skinId > 0 && (int)fields->ID == ids.skinId) ||
-            (ids.baseId > 0 && ((int)fields->WeaponID == ids.baseId ||
-                                (int)fields->BRWeaponID == ids.baseId ||
-                                fields->BrSkinWeaponID == ids.baseId));
+            (ids.nativeSkinId > 0 && static_cast<int>(fields->ID)==ids.nativeSkinId);
         if (!selected) continue;
-        const int aliases[] = {(int)fields->ID, (int)fields->WeaponID,
-                               (int)fields->BRWeaponID, fields->BrSkinWeaponID};
+        const int aliases[] = {(int)fields->WeaponID,(int)fields->BRWeaponID,fields->BrSkinWeaponID};
         for (int alias : aliases) {
             if (alias <= 0) continue;
+            mythicWeaponOwners[alias]=ids.baseId;activeNativeSkins[alias]=ids.nativeSkinId;
             activeMythicAttachments[alias] = mythicAttach;
             if (ids.skinId > 0) activeWeaponSkins[alias] = ids.skinId;
         }
     }
 
-    activeMythicAttachFallback = mythicAttach;
 }
 
 inline void ClearMythicAttachments(const AttachWeaponIds& ids)
 {
-    const std::array<int, 5> keys = {
-        ids.baseId,
-        ids.extraId,
-        ids.skinId,
-        ids.itemId,
-        ids.lootId
-    };
-
-    for (int key : keys) {
-        if (key <= 0)
-            continue;
-
-        activeMythicAttachments.erase(key);
-        activeWeaponSkins.erase(key);
-    }
+    std::lock_guard<std::recursive_mutex> state(mythicStateMutex);
+    RemoveMythicWeapon(ids.baseId);
 
     runtimeAttachResolveCache.clear();
     loadoutPreviewTiles.clear();
-    runtimeAttachMythicById.clear();
-    activeMythicAttachFallback.fill(0);
-    runtimeAttachWeaponId = 0;
-    runtimeAttachSkinId = 0;
+
 }
 
 

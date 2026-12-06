@@ -7,6 +7,7 @@
 #include <cstring>
 #include <mutex>
 #include "../../Security/Access.h"
+#include "../../Trigger/NativeProfile.h"
 
 namespace frame_rate {
 struct Options {
@@ -19,12 +20,14 @@ inline int Fps(float value,int fallback,int minimum=30) {
     return std::isfinite(value)&&value>=minimum?static_cast<int>(std::clamp(std::round(value),float(minimum),360.f)):fallback;
 }
 inline Options Normalize(bool unlock,bool custom,float regular,bool ultra,float high) {
-    return {unlock,custom,ultra,Fps(regular,60),Fps(high,240,60)};
+    return {unlock,custom,ultra,Fps(regular,60),Fps(high,240)};
 }
 inline Options Configured(bool custom,float regular,bool ultra,float high) {
     return Normalize(true,custom,regular,ultra,high);
 }
-inline std::atomic<std::uint32_t> settings{1u|(60u<<3)|(240u<<12)};
+inline std::atomic<std::uint32_t> settings{(60u<<3)|(120u<<12)};
+inline std::atomic<int> displayMaximum{120};
+inline std::atomic<bool> displayKnown{false};
 inline std::atomic<bool> available{false};
 inline void Publish(Options value) {
     value=Normalize(value.unlock,value.custom,value.regular,value.ultra,value.high);
@@ -69,6 +72,15 @@ inline bool Matches(const Target& target,const unsigned char* data,std::size_t s
 #include <link.h>
 namespace frame_rate {
 inline DeviceState device;
+inline std::mutex installationMutex;
+inline std::uintptr_t verifiedBase=0;
+inline std::array<bool,7> installed{};
+inline int (*applicationGet)(void*,const void*)=nullptr;
+inline void (*originalApplicationSet)(void*,int,const void*)=nullptr;
+inline std::atomic<int> gameRequested{60};
+inline std::atomic<bool> requestSeen{false};
+inline int appliedTarget=0;
+inline bool applicationApplied=false;
 inline std::mutex deviceMutex;
 inline thread_local bool configuring=false;
 inline Options Current() {return available.load()&&license::Allows(license::Capability::Features)?Read():Options{};}
@@ -90,6 +102,28 @@ inline void Info(void* instance,bool enabled,int mp,int br,int quality,bool cust
     configuring=nested;
     if(!nested&&available.load()) {std::lock_guard<std::mutex> lock(deviceMutex);device.Reset(instance);device.Apply(instance,Current());}
 }
+inline void ApplicationSet(void* object,int target,const void* info) {
+    gameRequested.store(target,std::memory_order_release);
+    requestSeen.store(true,std::memory_order_release);
+    const auto options=Current();
+    if(options.Active()) target=options.ultra?options.high:options.custom?options.regular:displayMaximum.load();
+    if(originalApplicationSet) originalApplicationSet(object,target,info);
+}
+inline void Tick() {
+    if(!available.load(std::memory_order_acquire) || !originalApplicationSet || !applicationGet) return;
+    const auto options=Current();
+    if(options.Active()) {
+        const int target=options.ultra?options.high:options.custom?options.regular:displayMaximum.load();
+        if(!applicationApplied && !requestSeen.exchange(true,std::memory_order_acq_rel))
+            gameRequested.store(applicationGet(nullptr,nullptr),std::memory_order_release);
+        if(!applicationApplied || appliedTarget!=target) {
+            originalApplicationSet(nullptr,target,nullptr);appliedTarget=target;applicationApplied=true;
+        }
+    } else if(applicationApplied) {
+        originalApplicationSet(nullptr,gameRequested.load(std::memory_order_acquire),nullptr);
+        applicationApplied=false;appliedTarget=0;
+    }
+}
 inline bool Executable(std::uintptr_t address,std::size_t size) {
     struct Query {std::uintptr_t address;std::size_t size;bool found=false;} query{address,size};
     dl_iterate_phdr([](dl_phdr_info* info,std::size_t,void* context) {
@@ -104,13 +138,28 @@ inline bool Executable(std::uintptr_t address,std::size_t size) {
     return query.found;
 }
 template<class Hook> inline bool Install(std::uintptr_t base,Hook hook) {
-    if(available) return true;
-    if(!base) return false;
-    for(const auto& target:profile) if(!Executable(base+target.rva,target.bytes.size())||!Matches(target,reinterpret_cast<const unsigned char*>(base+target.rva),target.bytes.size())) return false;
-    void* replacements[]{reinterpret_cast<void*>(Supported),reinterpret_cast<void*>(Device),reinterpret_cast<void*>(Maximum),reinterpret_cast<void*>(Ultra),reinterpret_cast<void*>(Value),reinterpret_cast<void*>(Info)};
-    void** originals[]{reinterpret_cast<void**>(&originalSupported),reinterpret_cast<void**>(&originalDevice),reinterpret_cast<void**>(&originalMaximum),reinterpret_cast<void**>(&originalUltra),reinterpret_cast<void**>(&originalValue),reinterpret_cast<void**>(&originalInfo)};
-    for(unsigned i=0;i<profile.size();++i) {hook(reinterpret_cast<void*>(base+profile[i].rva),replacements[i],originals[i]);if(!*originals[i]) return false;}
-    available=true;return true;
+    std::lock_guard<std::mutex> lock(installationMutex);
+    if(available.load(std::memory_order_acquire)) return base==verifiedBase;
+    if(!base || !Read().Active() || (verifiedBase && verifiedBase!=base)) return false;
+    if(!verifiedBase) {
+        using PhantomTrigger::NativeProfileDetail::CodeCheck;
+        std::array<CodeCheck,8> checks{};
+        for(std::size_t i=0;i<profile.size();++i) checks[i]={profile[i].member,profile[i].rva,profile[i].bytes};
+        checks[6]={"Unity frame-rate getter differs",0x52CCCBC,{0xfe,0x0f,0x1f,0xf8,0xe2,0xab,0xae,0x97,0xfe,0x07,0x41,0xf8,0x00,0x00,0x1f,0xd6}};
+        checks[7]={"Unity frame-rate setter differs",0x52CCCCC,{0xfe,0x4f,0xbf,0xa9,0xf3,0x03,0x01,0x2a,0xe0,0xab,0xae,0x97,0xe1,0x03,0x00,0xaa}};
+        const char* reason=nullptr;
+        if(!PhantomTrigger::NativeProfileDetail::ValidateEntrypoints(base,checks.data(),checks.size(),reason)) return false;
+        verifiedBase=base;applicationGet=reinterpret_cast<int(*)(void*,const void*)>(base+0x52CCCBC);
+    }
+    void* replacements[]{reinterpret_cast<void*>(Supported),reinterpret_cast<void*>(Device),reinterpret_cast<void*>(Maximum),reinterpret_cast<void*>(Ultra),reinterpret_cast<void*>(Value),reinterpret_cast<void*>(Info),reinterpret_cast<void*>(ApplicationSet)};
+    void** originals[]{reinterpret_cast<void**>(&originalSupported),reinterpret_cast<void**>(&originalDevice),reinterpret_cast<void**>(&originalMaximum),reinterpret_cast<void**>(&originalUltra),reinterpret_cast<void**>(&originalValue),reinterpret_cast<void**>(&originalInfo),reinterpret_cast<void**>(&originalApplicationSet)};
+    for(std::size_t i=0;i<installed.size();++i) {
+        if(installed[i]) continue;
+        const auto rva=i<profile.size()?profile[i].rva:0x52CCCCC;
+        installed[i]=hook(reinterpret_cast<void*>(base+rva),replacements[i],originals[i])==0 && *originals[i];
+    }
+    const bool ready=std::all_of(installed.begin(),installed.end(),[](bool value) {return value;});
+    available.store(ready,std::memory_order_release);return ready;
 }
 #endif
 }

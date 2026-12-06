@@ -117,6 +117,13 @@ static void InputChecks() {
     start=Control("Pickup", "Pickup Range", "##value").GetCenter();
     Down(start);Move(ImVec2(start.x,start.y-StudioUI::S(70)));TouchUp();
     assert(Config.ExtraMenu.PickupRange==range);
+    Config.ExtraMenu.Speedhack=false;Config.ExtraMenu.SpeedhackValue=1.f;
+    Click(Control("Travel", "Speed hack").GetCenter());assert(Config.ExtraMenu.Speedhack);
+    auto speed=Control("Travel", "Speed multiplier", "##value");
+    start=ImVec2(speed.Min.x+speed.GetWidth()*.8f,speed.GetCenter().y);
+    Down(start);Move(ImVec2(speed.Max.x-1,start.y));TouchUp();
+    assert(Config.ExtraMenu.SpeedhackValue>49 && Config.ExtraMenu.SpeedhackValue<=50);
+    Click(Control("Travel", "Speed hack").GetCenter());assert(!Config.ExtraMenu.Speedhack);
     StudioUI::Page=2;PhantomTrigger::SetSettings({});Frame();Frame();
     Click(Control("Triggerbot", "Triggerbot").GetCenter());assert(PhantomTrigger::GetSettings().enabled);
     Config.Aim.LauncherTracking = false;
@@ -157,6 +164,9 @@ static void InputChecks() {
     Click(Items.at(ImHashStr("All blueprints",0,tiersPopup->GetID(0))).GetCenter());
     assert(BlueprintTierFilter::GetMask()==0);
     Click(ImVec2(1120,160));assert(!GImGui->OpenPopupStack.Size);
+    Config.ExtraMenu.AntiFpsDrop=false;Config.ExtraMenu.MaxFrameRate=false;
+    Click(Control("Performance", "Anti FPS drop").GetCenter());assert(Config.ExtraMenu.AntiFpsDrop);
+    Click(Control("Performance", "Maximum frame rate").GetCenter());assert(Config.ExtraMenu.MaxFrameRate);
     const auto before=StudioUI::CompactPosition;
     start=Point(22,16);Down(start);Move(ImVec2(start.x+30,start.y+15));TouchUp();
     assert(StudioUI::CompactPosition.x>before.x+20 && StudioUI::CompactPosition.y>before.y+10);

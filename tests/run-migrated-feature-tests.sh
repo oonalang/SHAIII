@@ -21,6 +21,12 @@ printf '%s\n' 'Migrated blueprint catalog/equipment adapter passed'
 compile "$project_dir/tests/kill_decorations_test.cpp" "$project_dir/tests/license_gate_stub.cpp"
 run
 printf '%s\n' 'Kill cosmetic config loading and inventory restoration passed'
+compile "$project_dir/tests/mythic_scope_test.cpp"
+run
+compile "$project_dir/tests/movement_models_test.cpp" "$project_dir/tests/license_gate_stub.cpp"
+run
+compile -D__ANDROID__ "$project_dir/tests/frame_rate_test.cpp" "$project_dir/tests/license_gate_stub.cpp"
+run
 compile "$project_dir/tests/recovery_timing_test.cpp" \
     "$project_dir/src/main/jni/System/Hooks/RecoveryTiming.cpp" "$project_dir/tests/license_gate_stub.cpp"
 run

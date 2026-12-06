@@ -22,6 +22,7 @@ inline void DrawCrosshairShape(ImDrawList* draw, const ImVec2& center, TriggerDo
         return;
     }
     const auto line = [&](ImVec2 start, ImVec2 end) {
+        start.x-=.5f;start.y-=.5f;end.x-=.5f;end.y-=.5f;
         if (style.outline > 0) draw->AddLine(start, end, outline, style.thickness + style.outline * 2);
         draw->AddLine(start, end, color, style.thickness);
     };
@@ -53,19 +54,9 @@ inline void DrawCrosshair(ImDrawList* draw, float width, float height) {
         !std::isfinite(height) || width <= 0.0f || height <= 0.0f)
         return;
 
-    float normalizedX = 0.5f;
-    float normalizedY = 0.5f;
-    GetViewportCenter(normalizedX, normalizedY);
-    if (!std::isfinite(normalizedX) || !std::isfinite(normalizedY) ||
-        normalizedX < 0.0f || normalizedX > 1.0f ||
-        normalizedY < 0.0f || normalizedY > 1.0f) {
-        normalizedX = 0.5f;
-        normalizedY = 0.5f;
-    }
-
     auto style = TriggerDotStyle::appearance;
     TriggerDotStyle::Normalize(style);
-    const ImVec2 center(normalizedX * width + style.offsetX, normalizedY * height + style.offsetY);
+    const ImVec2 center(width*.5f+style.offsetX,height*.5f+style.offsetY);
     DrawCrosshairShape(draw, center, style);
 }
 

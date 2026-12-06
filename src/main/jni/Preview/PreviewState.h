@@ -5,15 +5,15 @@
 
 struct Vector2 { float x, y; };
 #include "../Hacks/Feature/Init_Hacks.h"
-bool SnowB=false, isSpeedHackEnabled=false, isJumpAdjustmentEnabled=false;
-float SnowBsize=0, speedHackMultiplier=1, jumpHeightMultiplier=1;
+bool SnowB=false, isJumpAdjustmentEnabled=false;
+float SnowBsize=0, jumpHeightMultiplier=1;
 std::map<std::string,bool> checkboxStates;
 bool show=true, showFloatingIcon=false;
 bool HIDEESP=false;
-float speed_min=.5f,speed_max=3.f;
 float menu[4]={173.f/255.f,192.f/255.f,1.f,1.f};
 static float previewColors[11][4];
 static void InitializePreviewState() {
+    Config.ExtraMenu.SpeedhackValue=1.f;
     for(int i=0;i<11;++i) {
         previewColors[i][0]=i<5?1.f:0.f;
         previewColors[i][1]=i<5?0.f:1.f;

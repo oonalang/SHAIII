@@ -14,3 +14,8 @@ ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=1}" "$test_binary"
     "$project_dir/src/main/jni/ImGui/imgui_widgets.cpp" "$project_dir/src/main/jni/ImGui/imgui_tables.cpp" \
     -Wl,--gc-sections -lpthread -o "$test_binary"
 ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=1}" "$test_binary"
+"${CXX:-c++}" -std=c++17 -O0 -g1 -fsanitize=address,undefined -fno-omit-frame-pointer \
+    "$project_dir/tests/overlay_runtime_test.cpp" "$project_dir/src/main/jni/ImGui/imgui.cpp" \
+    "$project_dir/src/main/jni/ImGui/imgui_draw.cpp" "$project_dir/src/main/jni/ImGui/imgui_widgets.cpp" \
+    "$project_dir/src/main/jni/ImGui/imgui_tables.cpp" -lpthread -o "$test_binary"
+ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=1}" "$test_binary"

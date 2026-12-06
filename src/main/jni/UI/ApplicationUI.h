@@ -2,6 +2,7 @@
 #include "StudioComponents.h"
 #include "../Trigger/TriggerRuntime.h"
 #include "../Trigger/TriggerDotStyle.h"
+#include "../System/Hooks/MovementSpeed.h"
 #include "../Migration/FeatureRuntime.h"
 #include "../BlueprintTierFilter.h"
 #include <string>
@@ -100,8 +101,8 @@ static void Movement() {
         ControlCard("Travel", [] {
             if (Toggle("Snowboard boost", &SnowB)) SnowBshow = SnowB;
             if (SnowBshow) Slider("Boost", &SnowBsize, 0, 100);
-            if (Toggle("Speed hack", &isSpeedHackEnabled)) showSpeedHackSlider = isSpeedHackEnabled;
-            if (showSpeedHackSlider) Slider("Speed multiplier", &Config.ExtraMenu.SpeedhackValue, speed_min, speed_max, "%.1fx");
+            Toggle("Speed hack", &Config.ExtraMenu.Speedhack);
+            if (Config.ExtraMenu.Speedhack) Slider("Speed multiplier", &Config.ExtraMenu.SpeedhackValue, movement_speed::minimum, movement_speed::maximum, "%.1fx");
         });
     });
 }
@@ -219,8 +220,10 @@ static void SystemControls() {
             Color("Interface accent", menu);
         });
         ControlCard("Performance", [] {
-            Toggle("Anti FPS drop", &checkboxStates["anti"]);
-            Toggle("Maximum frame rate", &checkboxStates["FRAMERATE"]);
+            Toggle("Anti FPS drop", &Config.ExtraMenu.AntiFpsDrop);
+            Toggle("Maximum frame rate", &Config.ExtraMenu.MaxFrameRate);
+            if(Config.ExtraMenu.MaxFrameRate && frame_rate::displayKnown.load())
+                ImGui::TextDisabled("Display supports up to %d Hz",frame_rate::displayMaximum.load());
             const float fps = ImGui::GetIO().Framerate;
             ImGui::Text("%.0f FPS  /  %.2f ms per frame", fps, fps > 0 ? 1000.f / fps : 0.f);
         });

@@ -15,8 +15,8 @@ struct Vector3 { float x, y, z; };
 #include "../src/main/jni/System/Hooks/Pickup.h"
 
 float menu[4]{.6f, .4f, .9f, 1.f};
-bool isJumpAdjustmentEnabled = false, SnowB = false, isSpeedHackEnabled = false;
-float jumpHeightMultiplier = 1.f, SnowBsize = 0.f, speedHackMultiplier = 1.f;
+bool isJumpAdjustmentEnabled = false, SnowB = false;
+float jumpHeightMultiplier = 1.f, SnowBsize = 0.f;
 
 using Manager = std::array<unsigned char, 0x80>;
 

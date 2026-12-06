@@ -18,7 +18,6 @@
 #include "../src/main/jni/Hacks/StructGame/StructSDK.h"
 #include "../src/main/jni/Security/Access.h"
 #include "license_gate_stub.h"
-float speedHackMultiplier=1;
 #include "../src/main/jni/Hacks/Feature/DrawESP.h"
 
 static int shots=0,instantCalls=0,projectileCalls=0,aimCalls=0,projections=0;
@@ -139,11 +138,16 @@ int main() {
     const auto hp=coloredVertices(IM_COL32(255,255,0,235));assert(hp.size()>=4);
     float minX=640,maxX=0,minY=480,maxY=0;
     for(const auto& point:hp) {minX=std::min(minX,point.x);maxX=std::max(maxX,point.x);minY=std::min(minY,point.y);maxY=std::max(maxY,point.y);}
-    assert(maxX<287 && maxX-minX<=6 && maxY-minY>40);
+    esp_layout::Box box;assert(esp_layout::Bounds({320,180},{320,280},420,box));
+    const float gap=box.lo.x-maxX;assert(gap>=4 && gap<=8 && maxX-minX<=6 && maxY-minY>40);
     currentBrPawn=currentPawn;Frame();assert(coloredVertices(esp_health::armorColor).size()>=4);
     currentBrPawn=0;Frame();assert(coloredVertices(esp_health::armorColor).empty());
     currentBrPawn=currentPawn;Put(info,0x60C,std::int32_t{0});Frame();assert(coloredVertices(esp_health::armorColor).empty());
     currentBrPawn=0;Config.ESPMenu=savedEsp;Config.Aim.By=savedAimBy;Put(list,0x18,std::int32_t{100});Put(info,0x34,100.f);
+    Config.ESPMenu.Alert=true;Put(head,0x18,Vector3{-40,300,100});Frame();
+    const auto alerts=coloredVertices(IM_COL32(255,160,48,220));assert(!alerts.empty());
+    for(const auto& point:alerts) assert(point.x>=0 && point.x<=640 && point.y>=0 && point.y<=480);
+    Put(head,0x18,Vector3{320,300,100});Config.ESPMenu=savedEsp;
     oWeaponFireComponent_Instant_CreateBulletLine=Instant;oCreateBulletProjectile=Projectile;
     Config.Aim.AimSilent=true;Config.Aim.By=EAim::Distance;Config.Aim.Trigger=EAimTrigger::None;
     Put(enemy,0x310,Address{1});

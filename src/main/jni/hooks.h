@@ -1,6 +1,7 @@
 #pragma once
 #include "BlueprintTierFilter.h"
 #include "Security/Access.h"
+#include "System/Hooks/MovementSpeed.h"
 #include <cstring>
 
 namespace StretchScreen {
@@ -406,46 +407,6 @@ bool IsWidgetVisible(void *instance, void *rect) {
 }
 
 
-inline int (*original_Fpslevel)(void*) = nullptr;
-inline int hooked_Fpslevel(void* ins) {
-    return (ins != nullptr) ? 7 : (original_Fpslevel ? original_Fpslevel(ins) : 0);
-}
-
-inline int (*orig_GetFrameRateValue)(void*, int, int) = nullptr;
-inline int GetFrameRateValue(void* ins, int f, int m) {
-
-    if (ins != nullptr) return 360;
-    return orig_GetFrameRateValue ? orig_GetFrameRateValue(ins, f, m) : 60;
-}
-
-inline int (*orig_GetUltraFrameRateFinalFPS)(void*) = nullptr;
-inline int GetUltraFrameRateFinalFPS(void* g) {
-    return (g != nullptr) ? 360 : (orig_GetUltraFrameRateFinalFPS ? orig_GetUltraFrameRateFinalFPS(g) : 60);
-}
-
-inline bool (*original_Extremequality)(void*) = nullptr;
-inline bool hooked_Extremequality(void* ins) {
-    return (ins != nullptr) ? true : (original_Extremequality ? original_Extremequality(ins) : false);
-}
-typedef void (*SetUltraFrameRateDeviceInfo_t)(void*, bool, int, int, int, bool);
-inline SetUltraFrameRateDeviceInfo_t orig_SetUltraFrameRateDeviceInfo = nullptr;
-
-inline void hooked_SetUltraFrameRateDeviceInfo(void* thiz, bool enableUltraFrameRate, int ultraFrameRate, int ultraFrameRateBR, int ultraFrameRateQualityLimit, bool customizedFrameRate) {
-    if (thiz != nullptr) {
-        enableUltraFrameRate = true;
-        ultraFrameRate = 360;
-        ultraFrameRateBR = 360;
-        ultraFrameRateQualityLimit = 360;
-        customizedFrameRate = true;
-    }
-    if (orig_SetUltraFrameRateDeviceInfo) {
-        orig_SetUltraFrameRateDeviceInfo(thiz, enableUltraFrameRate, ultraFrameRate,
-                                         ultraFrameRateBR, ultraFrameRateQualityLimit,
-                                         customizedFrameRate);
-    }
-}
-
-
 int (*orig_GetGulagTicketCount)(void *instance, uint playerId);
 int get_GulagTicketCount(void *instance, uint playerId) {
     if (instance != NULL) {
@@ -586,19 +547,11 @@ float hooked_get_m_PhysSkisMaxSpeed(void* instance) {
 }
 
 
-float (*original_CalcFinalMoveScale)(void* instance);
-float hooked_CalcFinalMoveScale(void* instance) {
-    if (instance == nullptr) {
-        return original_CalcFinalMoveScale(instance);
-    }
-
-    if (isSpeedHackEnabled) {
-        if (speedHackMultiplier > 0.0f && speedHackMultiplier <= 100.0f) {
-            return speedHackMultiplier;
-        }
-    }
-
-    return original_CalcFinalMoveScale(instance);
+float (*original_CalcFinalMoveScale)(void*,const void*);
+float hooked_CalcFinalMoveScale(void* instance,const void* method) {
+    const float value=movement_speed::Read();
+    if(instance && value!=1.f && license::Allows(license::Capability::Features)) return value;
+    return original_CalcFinalMoveScale?original_CalcFinalMoveScale(instance,method):1.f;
 }
 
 static bool bIs180FPS = false;

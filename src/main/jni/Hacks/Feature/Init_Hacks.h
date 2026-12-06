@@ -402,6 +402,8 @@ struct sConfig {
     float PickupRange=1.f, HitboxScale=1.f;
     bool Speedhack = false;
     float SpeedhackValue = 1.0f;
+    bool MaxFrameRate = false;
+    bool AntiFpsDrop = false;
     bool StretchScreen = false;
     float StretchAspect = 2.0f;
     bool Blueprints;

@@ -1432,10 +1432,9 @@ static bool show = false;
 static bool isMenuVisible = false;
 static bool HIDEESP = false;
 
-static float speed_min = 0.5f;
-    static float speed_max = 3.0f;
 #include "Hacks/Feature/SkinHaxSystem.h"
 #include "System/Hooks/LauncherTracking.h"
+#include "System/Hooks/AndroidFramePacing.h"
 #include "Trigger/NativeQueries.h"
 
 #include "BlueprintEquipment.h"
@@ -1460,6 +1459,7 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
 
     memset(&Config, 0, sizeof(sConfig));
     Config.ExtraMenu.StretchAspect = 2.0f;
+    Config.ExtraMenu.SpeedhackValue = 1.0f;
     Config.ExtraMenu.PickupRange = Config.ExtraMenu.HitboxScale = 1.f;
 
     Config.sColorsESPPLAYER.LinePLAYER = CREATE_COLOR(255, 0, 0, 255);
@@ -1523,7 +1523,7 @@ if (Input_get_touchCount && Class_Input__GetTouch && Class_Input__get_mousePosit
 ImGui_ImplOpenGL3_NewFrame();
 ImGui_ImplAndroid_NewFrame(static_cast<int>(screenWidth), static_cast<int>(screenHeight));
 ImGui::NewFrame();
-clay::Capture(static_cast<int>(screenWidth),static_cast<int>(screenHeight),StudioUI::ContentVisible);
+clay::Capture(static_cast<int>(screenWidth),static_cast<int>(screenHeight),StudioUI::ContentVisible,Config.ExtraMenu.AntiFpsDrop);
 ui_assets::Poll(VM,StudioUI::ContentVisible);
 
 StretchScreen::Apply(screenWidth, screenHeight);
@@ -1534,7 +1534,11 @@ if(license::Allows(license::Capability::Features))
     PhantomTrigger::DrawCrosshair(draw,screenWidth,screenHeight);
 AimBot_Func();
 StudioUI::Draw();
+static android_frame_pacing::Controller framePacing;
+framePacing.Tick(VM,Config.ExtraMenu.MaxFrameRate && license::Allows(license::Capability::Features),
+    static_cast<int>(screenWidth),static_cast<int>(screenHeight),ImGui::GetTime(),GetCurrentActivity);
 migration::Tick(m_unity,license::Allows(license::Capability::Features));
+frame_rate::Tick();
 KillDecorations::Tick();
 
 ImGui::Render();
@@ -1599,45 +1603,12 @@ void Init_Thread()
     InstallMythicAttachmentRuntimeFresh(m_unity);
 
 
-	patchOffset("libunity.so", 0x8835A60, "00 00 80 D2 C0 03 5F D6", checkboxStates["extreme"]);
-	patchOffset("libunity.so", 0xAFB1D90, "20 00 80 D2 C0 03 5F D6", checkboxStates["extreme"]);
-
-
-	patchOffset("libunity.so", 0xAFBF4DC,"20 00 80 D2 C0 03 5F D6", checkboxStates["anti"]);
-	patchOffset("libunity.so", 0x8847A40,"20 00 80 D2 C0 03 5F D6", checkboxStates["anti"]);
-
 
 	patchOffset("libunity.so", 0x548A67C, "1F 20 03 D5", checkboxStates["wallhack"]);
 
-
 	patchOffset("libunity.so", 0x6AE86E0, "00 00 80 52 C0 03 5F D6", checkboxStates["AMMO"]);
 
-
 	patchOffset("libunity.so", 0x5CD8228, "20 00 80 D2 C0 03 5F D6", checkboxStates["BRTAGS"]);
-
-
-	patchOffset("libunity.so", 0xAFAAEE8, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0x75890C0, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAAEF8, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC1C4, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC338, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC340, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAE074, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC128, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB067C, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB09F4, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB33A0, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFAC08C, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB5744, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0x8839D08, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0x883D084, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	patchOffset("libunity.so", 0xAFB4DF8, "20 00 80 D2 C0 03 5F D6", checkboxStates["highend"]);
-	DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAC73C), (void*)GetFrameRateValue, (void**)&orig_GetFrameRateValue);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAC0A4), (void*)GetUltraFrameRateFinalFPS, (void**)&orig_GetUltraFrameRateFinalFPS);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFABE4C), (void*)hooked_Fpslevel, (void**)&original_Fpslevel);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFB0AE4), (void*)hooked_Extremequality, (void**)&original_Extremequality);
-    DobbyHook((void*)getAbsoluteAddress("libunity.so", 0xAFAB394), (void*)hooked_SetUltraFrameRateDeviceInfo, (void**)&orig_SetUltraFrameRateDeviceInfo);
-
 
     HOOK_LIB("libunity.so", "0x6AA932C", CheckTargetIsValid_DyingInAzurGameMode_Hook, orig_CheckTargetIsValid_DyingInAzurGameMode);
     HOOK_LIB("libunity.so", "0x6AA93E0", CheckTargetIsValid_PhysState_Hook, orig_CheckTargetIsValid_PhysState);
