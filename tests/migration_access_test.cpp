@@ -34,11 +34,15 @@ int main() {
     Config.ExtraMenu.FastPickup=true;Config.ExtraMenu.PickupRange=2.4f;
     Config.ExtraMenu.Hit=true;Config.ExtraMenu.HitboxScale=3.2f;
     Config.ExtraMenu.Revive=Config.ExtraMenu.Medicine=Config.ExtraMenu.FastArmorPlate=true;
+    Config.ExtraMenu.UnlimitedCP=true;Config.ExtraMenu.CPDisplayAmount=std::numeric_limits<std::uint64_t>::max();
     migration::Tick(0,true);
     assert(migration::noSprintRequested && slide_fatigue::enabled);
     assert(pickup::Read().fast && std::fabs(pickup::Read().range-2.4f)<.001f);
     assert(hitbox::Read().enabled && std::fabs(hitbox::Read().scale-3.2f)<.001f);
     assert(recovery_timing::Read().revive && recovery_timing::Read().medicine && recovery_timing::Read().armor);
+    assert(currency_display::requested && currency_display::amount==Config.ExtraMenu.CPDisplayAmount);
+    Config.ExtraMenu.UnlimitedCP=false;migration::Tick(0,true);assert(!currency_display::requested);
+    Config.ExtraMenu.UnlimitedCP=true;migration::Tick(0,true);assert(currency_display::requested);
     Config.ExtraMenu.MaxFrameRate=true;
     for(const int display:{0,60,90,120,144,165,240}) {
         frame_rate::reportedDisplayMaximum=display;
@@ -51,6 +55,7 @@ int main() {
     Config.ExtraMenu.MaxFrameRate=true;
     license_test::allowed=false;migration::Tick(0,false);
     assert(!frame_rate::Read().Active());
+    assert(!currency_display::requested);
     assert(!recovery_timing::Requested());
     assert(!license::Allows(license::Capability::Features));
     assert(!recovery_timing::Requested());

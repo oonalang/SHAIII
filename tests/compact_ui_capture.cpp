@@ -368,6 +368,74 @@ static void CachedDrawCheck() {
     assert(read()==before);
     std::puts("Cached overlay: repeated drawing without layout rebuild remains pixel-identical with live glass callbacks and valid GL state");
 }
+static void CurrencyChecks(const std::filesystem::path& output) {
+    StudioUI::Page=3;StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);
+    Config.ExtraMenu.Hit=false;Config.ExtraMenu.UnlimitedCP=false;
+    Config.ExtraMenu.CPDisplayAmount=currency_display::defaultAmount;
+    Frame();Frame();Content()->Scroll.y=0;Frame();Frame();
+    Click(Control("Screenshots","Unlimited CP").GetCenter());assert(Config.ExtraMenu.UnlimitedCP);
+    Frame();Frame();
+    Save(output/"unlimited-cp-controls.ppm",1280,720);
+    const auto open=[&] {
+        Click(Control("Screenshots","Set CP amount",nullptr).GetCenter());
+        assert(GImGui->OpenPopupStack.Size);
+        auto* popup=GImGui->OpenPopupStack.back().Window;assert(popup && popup->Active);return popup;
+    };
+    auto* popup=open();
+    const auto key=[&](const char* label) {return Items.at(popup->GetID(label));};
+    Click(key("Clear").GetCenter());Click(key("4").GetCenter());Click(key("2").GetCenter());
+    assert(Config.ExtraMenu.CPDisplayAmount==currency_display::defaultAmount);
+    Click(key("Cancel").GetCenter());assert(!GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==currency_display::defaultAmount);
+    popup=open();Click(key("Clear").GetCenter());
+    for(const char c:std::string("18446744073709551615")) {
+        const char label[]{c,0};const auto bounds=key(label);
+        assert(bounds.GetHeight()>=48 && bounds.GetWidth()>=48);Click(bounds.GetCenter());
+    }
+    Save(output/"unlimited-cp-keypad.ppm",1280,720);
+    Click(key("Apply").GetCenter());
+    assert(!GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==std::numeric_limits<std::uint64_t>::max());
+    assert(currency_display::requested && currency_display::amount==Config.ExtraMenu.CPDisplayAmount);
+    popup=open();Click(key("Clear").GetCenter());
+    for(const char c:std::string("18446744073709551616")) {const char label[]{c,0};Click(key(label).GetCenter());}
+    Click(key("Apply").GetCenter());assert(GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==std::numeric_limits<std::uint64_t>::max());
+    Click(key("Clear").GetCenter());Click(key("0").GetCenter());Click(key("Apply").GetCenter());
+    assert(!GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==0);
+    Click(Control("Screenshots","Unlimited CP").GetCenter());assert(!Config.ExtraMenu.UnlimitedCP);
+    Config.ExtraMenu.CPDisplayAmount=currency_display::defaultAmount;
+    currency_display::Publish(false,currency_display::defaultAmount);
+    const ImVec2 sizes[]{{1280,720},{1280,576},{640,360},{360,720}};
+    for(const auto size:sizes) {
+        const int width=static_cast<int>(size.x),height=static_cast<int>(size.y);
+        StudioUI::CompactPosition=ImVec2(-1,-1);Config.ExtraMenu.UnlimitedCP=true;
+        Frame(width,height);Frame(width,height);Content()->Scroll.y=0;Frame(width,height);Frame(width,height);
+        const bool twoColumns=Content()->WorkRect.GetWidth()>=StudioUI::S(490);
+        auto seed=Content()->ID;
+        if(twoColumns) seed=ImHashStr("##control_columns",0,seed);
+        seed=ImHashStr("##card",0,ImHashStr("Screenshots",0,seed));
+        const auto editId=ImHashStr("Set CP amount",0,seed);
+        bool found=false;
+        for(int step=0;step<40;++step) {
+            const auto at=Items.find(editId);
+            if(at!=Items.end() && Content()->InnerClipRect.Contains(at->second.GetCenter())) {found=true;break;}
+            Content()->Scroll.y=std::min(Content()->ScrollMax.y,step*StudioUI::S(48));Frame(width,height);Frame(width,height);
+        }
+        assert(found);Click(Items.at(editId).GetCenter(),width,height);
+        assert(GImGui->OpenPopupStack.Size);popup=GImGui->OpenPopupStack.back().Window;
+        Frame(width,height);Frame(width,height);
+        assert(popup && popup->Active && popup->Pos.x>=0 && popup->Pos.y>=0 &&
+            popup->Pos.x+popup->Size.x<=width+1 && popup->Pos.y+popup->Size.y<=height+1);
+        for(const char* label: {"0","1","Clear","Delete","Cancel","Apply"}) {
+            const auto bounds=key(label);assert(bounds.GetHeight()>=48 && bounds.GetWidth()>=48);
+        }
+        char name[64];std::snprintf(name,sizeof(name),"unlimited-cp-%dx%d.ppm",width,height);Save(output/name,width,height);
+        if(!popup->InnerClipRect.Contains(key("Cancel").GetCenter())) {
+            popup->Scroll.y=popup->ScrollMax.y;Frame(width,height);Frame(width,height);
+        }
+        Click(key("Cancel").GetCenter(),width,height);assert(!GImGui->OpenPopupStack.Size);
+    }
+    Config.ExtraMenu.UnlimitedCP=false;StudioUI::CompactPosition=ImVec2(-1,-1);Frame();Frame();
+    std::puts("CP controls: touch toggle/keypad, 48-pixel targets, uint64 maximum, overflow rejection, cancel, zero amount and four viewport bounds passed");
+}
 static ImVec2 AccessPoint(float x,float y) {return StudioUI::Add(StudioUI::AccessPosition,StudioUI::V(x,y));}
 static void AccessChecks(const std::filesystem::path& output) {
     AccessMode=true;AccessError.clear();
@@ -432,7 +500,7 @@ int main(int argc,char** argv) {
     StudioUI::Page=1;StudioUI::ContentVisible=true;io.DisplaySize=ImVec2(1280,720);io.DeltaTime=8.f;
     ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(1280,720);clay::Capture(1280,720,true,false,ImGui::GetTime());StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     Save(output/"video-later.ppm",1280,720);assert(glGetError()==GL_NO_ERROR);
-    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);DropdownChecks(output);CachedDrawCheck();MultisampleCheck();
+    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);DropdownChecks(output);CurrencyChecks(output);CachedDrawCheck();MultisampleCheck();
     ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext();eglTerminate(display);
     std::puts("Destination UI: production controls and frosted shader rendered in six layouts; balanced stacks and GL state passed");
     return 0;

@@ -63,6 +63,7 @@ static const char* Description(const char* label) {
         {"Jet boost + jump", "Enable the jet-boost jump setting."},
         {"Anti FPS drop", "Reduce menu blur updates and player-name refresh work."},
         {"Maximum frame rate", "Request a 99,999 FPS engine ceiling. This is a request, not a measured frame rate."},
+        {"Unlimited CP", "Show a custom local CP total for screenshots."},
         {"Interface accent", "Choose the tint of enabled glass controls."},
         {"Player box", "Choose the player-box color."},
         {"Player line", "Choose the player-line color."},

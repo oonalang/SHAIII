@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 uintptr_t m_Il2Cpp;
 uintptr_t m_Anogs;
@@ -403,6 +404,8 @@ struct sConfig {
     bool Speedhack = false;
     float SpeedhackValue = 1.0f;
     bool MaxFrameRate = false;
+    bool UnlimitedCP = false;
+    std::uint64_t CPDisplayAmount = 99999999;
     bool AntiFpsDrop = false;
     bool StretchScreen = false;
     float StretchAspect = 2.0f;
