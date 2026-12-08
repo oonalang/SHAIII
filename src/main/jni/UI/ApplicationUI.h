@@ -11,7 +11,7 @@
 #include <cstdio>
 #include <jni.h>
 #include "AccessPanel.h"
-#include "SpinToFlexControls.h"
+#include "CurrencyDisplayControls.h"
 #include <sys/system_properties.h>
 #include <sys/sysinfo.h>
 #include <string>
@@ -196,7 +196,7 @@ static void MemoryControls() {
             Toggle("Adjustable Hitbox", &Config.ExtraMenu.Hit);
             if (Config.ExtraMenu.Hit) Slider("Hitbox Size", &Config.ExtraMenu.HitboxScale, 1.f, 5.f, "%.2fx");
         });
-        ControlCard("Lucky Draw", [] {SpinToFlexControls();});
+        ControlCard("Cod Points", [] {CurrencyDisplayControls();});
         ControlCard("Movement and items", [] {
             Toggle("Jet boost + slide", &Config.ExtraMenu.JetS);
             Toggle("Long execute", &isExecute);

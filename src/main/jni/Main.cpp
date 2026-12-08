@@ -1370,6 +1370,7 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
     memset(&Config, 0, sizeof(sConfig));
     Config.ExtraMenu.StretchAspect = 2.0f;
     Config.ExtraMenu.SpeedhackValue = 1.0f;
+    Config.ExtraMenu.CPDisplayAmount = currency_display::defaultAmount;
     Config.ExtraMenu.PickupRange = Config.ExtraMenu.HitboxScale = 1.f;
 
     Config.sColorsESPPLAYER.LinePLAYER = CREATE_COLOR(255, 0, 0, 255);

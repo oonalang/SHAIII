@@ -404,6 +404,8 @@ struct sConfig {
     bool Speedhack = false;
     float SpeedhackValue = 1.0f;
     bool MaxFrameRate = false;
+    bool UnlimitedCP = false;
+    std::uint64_t CPDisplayAmount = 99999999;
     bool AntiFpsDrop = false;
     bool StretchScreen = false;
     float StretchAspect = 2.0f;
