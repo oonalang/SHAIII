@@ -10,6 +10,7 @@
 #include "../System/Hooks/RecoveryTiming.h"
 #include "../System/Hooks/FrameRate.h"
 #include "../System/Hooks/CurrencyDisplay.h"
+#include "../System/Hooks/SpinToFlex.h"
 #include "../BlueprintTierFilter.h"
 #include <atomic>
 #include <thread>
@@ -52,6 +53,7 @@ inline void Start(std::uintptr_t base) {
             const bool launcherReady = launcher_tracking::Install(base);
             const bool recoveryReady = recovery_timing::Install(base);
             const bool currencyReady = currency_display::Install(base);
+            spin_flex::Install(base);
             const bool frameReady = frame_rate::Install(base,[](void* at,void* replacement,void** original) {return DobbyHook(at,replacement,original);});
             const bool triggerReady = PhantomTrigger::InitializeNativeTrigger(base);
             if (triggerReady && utilitiesReady.load() && slide_fatigue::available.load() &&
@@ -81,11 +83,17 @@ inline void Tick(std::uintptr_t base, bool validSession) {
         validSession && Config.ExtraMenu.FastArmorPlate);
     frame_rate::Publish(frame_rate::MaximumOptions(validSession && Config.ExtraMenu.MaxFrameRate));
     currency_display::Publish(validSession && Config.ExtraMenu.UnlimitedCP,Config.ExtraMenu.CPDisplayAmount);
+    spin_flex::Publish(Config.ExtraMenu.SpinToFlex);
     if (validSession && (!attempted || !previous)) {attempted = true; Start(base);}
     if (validSession && Config.Aim.LauncherTracking && !launcher_tracking::available.load()) Start(base);
     if (validSession && recovery_timing::Requested() && !recovery_timing::available.load()) Start(base);
     if (validSession && frame_rate::Read().Active() && !frame_rate::available.load()) Start(base);
     if (validSession && currency_display::requested.load() && !currency_display::available.load()) Start(base);
+    static auto nextSpinAttempt=std::chrono::steady_clock::time_point{};
+    if(validSession && !spin_flex::available.load() && !installing.load() &&
+        std::chrono::steady_clock::now()>=nextSpinAttempt) {
+        nextSpinAttempt=std::chrono::steady_clock::now()+std::chrono::seconds(5);Start(base);
+    }
 #ifndef STUDIO_STANDALONE_PREVIEW
     static bool patched = false;
     const bool requested = validSession && Config.ExtraMenu.NoCrouch && utilitiesReady.load(std::memory_order_acquire);

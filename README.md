@@ -4,6 +4,8 @@
 
 [OPTIMIZED branch audit, changes and verification](docs/OPTIMIZATION_REVIEW.md)
 
+[Cod Points controls](docs/UNLIMITED_CP_DISPLAY.md) · [Session-only Lucky Draw previews](docs/SPIN_TO_FLEX.md)
+
 SHAIII's uploaded `JAYHAXX REBRAND (1).zip` is extracted here as an editable Android project. The original ZIP remains unchanged. The feature migration comes from `oonalang/NPC`, branch `SHAI-REUI-IMPORT`, commit `8a418713e66d1c70b1be66e7d1b287b8b8c16856`, and is adapted to SHAIII's existing configuration and SkinHax runtime, with the SHAI panel’s signed-session login client.
 
 ![SHAI login](docs/previews/login.png)
@@ -81,6 +83,8 @@ Both native targets were compiled successfully with NDK r22. A complete APK and 
 tests/run-trigger-tests.sh
 tests/run-slide-fatigue-tests.sh
 tests/run-migrated-feature-tests.sh
+tests/run-currency-display-tests.sh
+tests/run-spin-flex-tests.sh
 tests/run-esp-stability-tests.sh
 tests/run-ui-assets-tests.sh
 PHP=/path/to/php tests/run-panel-tests.sh

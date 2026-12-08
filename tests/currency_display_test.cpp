@@ -89,6 +89,10 @@ int main() {
     assert(total(object,method)==&nativeTotal && balance(object,method)==&nativeBalance && allocations==allocated);
     nativeTotal=nativeBalance="200";wallet[0x1C]=200;const auto updatedWallet=wallet;
     Publish(true,55555);assert(total(object,method)==replacement.data() && ReplacementText()=="55555");
+    assert(Spend(55) && amount==55500);Publish(true,55555);assert(amount==55500);
+    assert(!Spend(55501) && amount==55500);Set(true,55555);assert(amount==55555);
+    assert(Spend(55555) && amount==0 && !Spend(1));Set(true,55555);
+    Set(false,55555);assert(!Spend(1) && amount==55555);Set(true,55555);
     license_test::allowed=false;
     assert(total(object,method)==&nativeTotal && balance(object,method)==&nativeBalance && nativeTotal=="200");
     license_test::allowed=true;allocationFailure=true;

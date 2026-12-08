@@ -11,11 +11,29 @@ using StringAllocator=void*(*)(void*,int,const void*);
 inline constexpr std::uint64_t defaultAmount=99999999;
 inline std::atomic<bool> requested{false},available{false};
 inline std::atomic<std::uint64_t> amount{defaultAmount};
+inline std::atomic<std::uint64_t> configuredAmount{defaultAmount};
+inline std::atomic<bool> configuredEnabled{false};
 enum class Status {Waiting,Ready,Unsupported,HookFailed,StringUnavailable};
 inline std::atomic<Status> status{Status::Waiting};
 inline void Publish(bool enabled,std::uint64_t value) noexcept {
+    const auto previousAmount=configuredAmount.exchange(value,std::memory_order_relaxed);
+    const bool previousEnabled=configuredEnabled.exchange(enabled,std::memory_order_relaxed);
+    if(previousAmount!=value || previousEnabled!=enabled) amount.store(value,std::memory_order_relaxed);
+    requested.store(enabled,std::memory_order_release);
+}
+inline void Set(bool enabled,std::uint64_t value) noexcept {
+    configuredAmount.store(value,std::memory_order_relaxed);
+    configuredEnabled.store(enabled,std::memory_order_relaxed);
     amount.store(value,std::memory_order_relaxed);
     requested.store(enabled,std::memory_order_release);
+}
+inline bool Spend(std::uint64_t cost) noexcept {
+    if(!requested.load(std::memory_order_acquire)) return false;
+    auto balance=amount.load(std::memory_order_relaxed);
+    while(balance>=cost) {
+        if(amount.compare_exchange_weak(balance,balance-cost,std::memory_order_acq_rel)) return true;
+    }
+    return false;
 }
 inline bool Parse(const char* text,std::uint64_t& value) noexcept {
     if(!text || !*text) return false;

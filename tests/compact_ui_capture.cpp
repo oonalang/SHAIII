@@ -370,14 +370,17 @@ static void CachedDrawCheck() {
 }
 static void CurrencyChecks(const std::filesystem::path& output) {
     StudioUI::Page=3;StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);
-    Config.ExtraMenu.Hit=false;Config.ExtraMenu.UnlimitedCP=false;
+    Config.ExtraMenu.Hit=false;Config.ExtraMenu.UnlimitedCP=false;Config.ExtraMenu.SpinToFlex=false;
+    spin_flex::available=false;currency_display::Set(false,currency_display::defaultAmount);
     Config.ExtraMenu.CPDisplayAmount=currency_display::defaultAmount;
     Frame();Frame();Content()->Scroll.y=0;Frame();Frame();
-    Click(Control("Screenshots","Unlimited CP").GetCenter());assert(Config.ExtraMenu.UnlimitedCP);
+    Click(Control("Lucky Draw","Spin To Flex").GetCenter());assert(!Config.ExtraMenu.SpinToFlex);
+    spin_flex::available=true;Frame();Frame();
+    Click(Control("Lucky Draw","Spin To Flex").GetCenter());assert(Config.ExtraMenu.SpinToFlex);
     Frame();Frame();
     Save(output/"unlimited-cp-controls.ppm",1280,720);
     const auto open=[&] {
-        Click(Control("Screenshots","Set CP amount",nullptr).GetCenter());
+        Click(Control("Cod Points","##cod_points",nullptr).GetCenter());
         assert(GImGui->OpenPopupStack.Size);
         auto* popup=GImGui->OpenPopupStack.back().Window;assert(popup && popup->Active);return popup;
     };
@@ -400,7 +403,8 @@ static void CurrencyChecks(const std::filesystem::path& output) {
     Click(key("Apply").GetCenter());assert(GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==std::numeric_limits<std::uint64_t>::max());
     Click(key("Clear").GetCenter());Click(key("0").GetCenter());Click(key("Apply").GetCenter());
     assert(!GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==0);
-    Click(Control("Screenshots","Unlimited CP").GetCenter());assert(!Config.ExtraMenu.UnlimitedCP);
+    popup=open();Click(key("Clear").GetCenter());Click(key("Apply").GetCenter());
+    assert(!Config.ExtraMenu.UnlimitedCP && !currency_display::requested);
     Config.ExtraMenu.CPDisplayAmount=currency_display::defaultAmount;
     currency_display::Publish(false,currency_display::defaultAmount);
     const ImVec2 sizes[]{{1280,720},{1280,576},{640,360},{360,720}};
@@ -411,8 +415,8 @@ static void CurrencyChecks(const std::filesystem::path& output) {
         const bool twoColumns=Content()->WorkRect.GetWidth()>=StudioUI::S(490);
         auto seed=Content()->ID;
         if(twoColumns) seed=ImHashStr("##control_columns",0,seed);
-        seed=ImHashStr("##card",0,ImHashStr("Screenshots",0,seed));
-        const auto editId=ImHashStr("Set CP amount",0,seed);
+        seed=ImHashStr("##card",0,ImHashStr("Cod Points",0,seed));
+        const auto editId=ImHashStr("##cod_points",0,seed);
         bool found=false;
         for(int step=0;step<40;++step) {
             const auto at=Items.find(editId);
@@ -433,8 +437,9 @@ static void CurrencyChecks(const std::filesystem::path& output) {
         }
         Click(key("Cancel").GetCenter(),width,height);assert(!GImGui->OpenPopupStack.Size);
     }
-    Config.ExtraMenu.UnlimitedCP=false;StudioUI::CompactPosition=ImVec2(-1,-1);Frame();Frame();
-    std::puts("CP controls: touch toggle/keypad, 48-pixel targets, uint64 maximum, overflow rejection, cancel, zero amount and four viewport bounds passed");
+    Config.ExtraMenu.UnlimitedCP=false;Config.ExtraMenu.SpinToFlex=false;spin_flex::available=false;
+    currency_display::Set(false,currency_display::defaultAmount);StudioUI::CompactPosition=ImVec2(-1,-1);Frame();Frame();
+    std::puts("Cod Points: single field, touch keypad, 48-pixel targets, uint64 maximum, overflow rejection, empty reset, zero, Spin To Flex availability/toggle and four viewport bounds passed");
 }
 static ImVec2 AccessPoint(float x,float y) {return StudioUI::Add(StudioUI::AccessPosition,StudioUI::V(x,y));}
 static void AccessChecks(const std::filesystem::path& output) {

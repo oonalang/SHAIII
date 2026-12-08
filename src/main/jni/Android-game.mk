@@ -64,6 +64,7 @@ FILE_LIST += $(LOCAL_PATH)/System/Hooks/Hitbox.cpp
 FILE_LIST += $(LOCAL_PATH)/System/Hooks/LauncherTracking.cpp
 FILE_LIST += $(LOCAL_PATH)/System/Hooks/RecoveryTiming.cpp
 FILE_LIST += $(LOCAL_PATH)/System/Hooks/CurrencyDisplay.cpp
+FILE_LIST += $(LOCAL_PATH)/System/Hooks/SpinToFlex.cpp
 
 LOCAL_SRC_FILES := $(FILE_LIST:$(LOCAL_PATH)/%=%) \
     Substrate/hde64.c \
