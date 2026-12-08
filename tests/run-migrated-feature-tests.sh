@@ -9,7 +9,7 @@ compile() {
 run() { ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}" "$binary" "$@"; }
 compile "$project_dir/tests/optimized_runtime_test.cpp"
 run
-compile "$project_dir/tests/migration_access_test.cpp" "$project_dir/tests/license_gate_stub.cpp"
+compile "$project_dir/tests/migration_access_test.cpp" "$project_dir/tests/license_gate_stub.cpp" "$project_dir/src/main/jni/System/Hooks/SpinToFlex.cpp"
 run
 compile "$project_dir/tests/pickup_core_test.cpp"
 run

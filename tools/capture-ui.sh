@@ -9,6 +9,7 @@ trap 'rm -f "$binary"' EXIT HUP INT TERM
     -I"${EGL_INCLUDE_DIR:-/usr/include}" -I"$project_dir/tests/stubs" -I"$project_dir/src/main/jni" -I"$project_dir/src/main/jni/ImGui" \
     "$project_dir/tests/compact_ui_capture.cpp" "$project_dir/src/main/jni/Preview/FeatureStubs.cpp" \
     "$project_dir/src/main/jni/Trigger/TriggerRuntime.cpp" "$project_dir/src/main/jni/UI/UiAssets.cpp" \
+    "$project_dir/src/main/jni/System/Hooks/SpinToFlex.cpp" \
     "$project_dir/src/main/jni/ImGui/imgui.cpp" "$project_dir/src/main/jni/ImGui/imgui_draw.cpp" \
     "$project_dir/src/main/jni/ImGui/imgui_widgets.cpp" "$project_dir/src/main/jni/ImGui/imgui_tables.cpp" \
     "$project_dir/src/main/jni/ImGui/imgui_impl_opengl3.cpp" \

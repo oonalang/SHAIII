@@ -368,78 +368,99 @@ static void CachedDrawCheck() {
     assert(read()==before);
     std::puts("Cached overlay: repeated drawing without layout rebuild remains pixel-identical with live glass callbacks and valid GL state");
 }
-static void CurrencyChecks(const std::filesystem::path& output) {
+static ImRect PreviewControl(const char* label,const char* widget=nullptr,int width=1280,int height=720) {
+    for(int step=0;step<120;++step) {
+        const bool columns=Content()->WorkRect.GetWidth()>=StudioUI::S(490);
+        auto seed=Content()->ID;
+        if(columns) seed=ImHashStr("##control_columns",0,seed);
+        seed=ImHashStr("##card",0,ImHashStr("Lucky Draw",0,seed));
+        auto id=ImHashStr(label,0,seed);if(widget) id=ImHashStr(widget,0,id);
+        const auto at=Items.find(id);
+        if(at!=Items.end()) {
+            const auto clip=Content()->InnerClipRect;
+            if(clip.Contains(at->second.GetCenter())) return at->second;
+            Content()->Scroll.y=std::max(0.f,std::min(Content()->ScrollMax.y,
+                Content()->Scroll.y+at->second.GetCenter().y-clip.GetCenter().y));
+        } else Content()->Scroll.y=std::min(Content()->ScrollMax.y,step*StudioUI::S(48));
+        Frame(width,height);Frame(width,height);
+    }
+    std::fprintf(stderr,"Preview control not reachable: %s\n",label);assert(false);return {};
+}
+static void LocalPreviewChecks(const std::filesystem::path& output) {
+    auto& session=spin_flex::Current();
     StudioUI::Page=3;StudioUI::ContentVisible=true;StudioUI::CompactPosition=ImVec2(-1,-1);
-    Config.ExtraMenu.Hit=false;Config.ExtraMenu.UnlimitedCP=false;Config.ExtraMenu.SpinToFlex=false;
-    spin_flex::available=false;currency_display::Set(false,currency_display::defaultAmount);
-    Config.ExtraMenu.CPDisplayAmount=currency_display::defaultAmount;
+    Config.ExtraMenu.Hit=false;session.SetEnabled(false);StudioUI::LocalPreviewOpen=false;
     Frame();Frame();Content()->Scroll.y=0;Frame();Frame();
-    Click(Control("Lucky Draw","Spin To Flex").GetCenter());assert(!Config.ExtraMenu.SpinToFlex);
-    spin_flex::available=true;Frame();Frame();
-    Click(Control("Lucky Draw","Spin To Flex").GetCenter());assert(Config.ExtraMenu.SpinToFlex);
-    Frame();Frame();
-    Save(output/"unlimited-cp-controls.ppm",1280,720);
-    const auto open=[&] {
-        Click(Control("Cod Points","##cod_points",nullptr).GetCenter());
+    assert(session.Balance()==0 && !session.Enabled() && session.Draw(0)->progress==0);
+    Click(PreviewControl("Spin To Flex","##toggle").GetCenter());assert(session.Enabled());
+    Click(PreviewControl("Open local preview").GetCenter());assert(StudioUI::LocalPreviewOpen);
+    const auto open=[&](int width=1280,int height=720) {
+        Click(PreviewControl("##preview_cp",nullptr,width,height).GetCenter(),width,height);
         assert(GImGui->OpenPopupStack.Size);
         auto* popup=GImGui->OpenPopupStack.back().Window;assert(popup && popup->Active);return popup;
     };
-    auto* popup=open();
+    ImGuiWindow* popup=open();
     const auto key=[&](const char* label) {return Items.at(popup->GetID(label));};
-    Click(key("Clear").GetCenter());Click(key("4").GetCenter());Click(key("2").GetCenter());
-    assert(Config.ExtraMenu.CPDisplayAmount==currency_display::defaultAmount);
-    Click(key("Cancel").GetCenter());assert(!GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==currency_display::defaultAmount);
-    popup=open();Click(key("Clear").GetCenter());
-    for(const char c:std::string("18446744073709551615")) {
-        const char label[]{c,0};const auto bounds=key(label);
-        assert(bounds.GetHeight()>=48 && bounds.GetWidth()>=48);Click(bounds.GetCenter());
-    }
-    Save(output/"unlimited-cp-keypad.ppm",1280,720);
-    Click(key("Apply").GetCenter());
-    assert(!GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==std::numeric_limits<std::uint64_t>::max());
-    assert(currency_display::requested && currency_display::amount==Config.ExtraMenu.CPDisplayAmount);
-    popup=open();Click(key("Clear").GetCenter());
-    for(const char c:std::string("18446744073709551616")) {const char label[]{c,0};Click(key(label).GetCenter());}
-    Click(key("Apply").GetCenter());assert(GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==std::numeric_limits<std::uint64_t>::max());
-    Click(key("Clear").GetCenter());Click(key("0").GetCenter());Click(key("Apply").GetCenter());
-    assert(!GImGui->OpenPopupStack.Size && Config.ExtraMenu.CPDisplayAmount==0);
+    const auto type=[&](const std::string& text) {
+        Click(key("Clear").GetCenter());
+        for(const char c:text) {const char label[]{c,0};Click(key(label).GetCenter());}
+    };
+    type("500000");Click(key("Apply").GetCenter());assert(session.Balance()==500000 && session.Draw(0)->progress==0);
+    const auto first=PreviewControl("Spin preview");assert(first.GetHeight()>=48);
+    Click(first.GetCenter());assert(session.Balance()==499970 && session.Draw(0)->progress==1 && session.Reveal().active);
+    Click(first.GetCenter());assert(session.Balance()==499970 && session.Draw(0)->progress==1);
+    Save(output/"spin-local-reveal.ppm",1280,720);
+    const auto elapsed=session.Reveal().elapsed;
+    StudioUI::ContentVisible=false;Frame();Frame();assert(session.Reveal().elapsed==elapsed && session.Balance()==499970);
+    StudioUI::ContentVisible=true;Frame();Frame();
+    Click(PreviewControl("Skip reveal").GetCenter());assert(!session.Reveal().active && session.Balance()==499970);
+    Click(PreviewControl("Spin preview").GetCenter());assert(session.Balance()==499890 && session.Draw(0)->progress==2);
+    session.SkipReveal();Frame();Frame();
+    Click(PreviewControl("Close local preview").GetCenter());assert(!StudioUI::LocalPreviewOpen && session.Balance()==499890);
+    Click(PreviewControl("Spin To Flex","##toggle").GetCenter());assert(!session.Enabled() && session.Draw(0)->progress==2);
+    Click(PreviewControl("Spin To Flex","##toggle").GetCenter());assert(session.Enabled());
+    Click(PreviewControl("Open local preview").GetCenter());assert(session.Balance()==499890);
+    const auto select=[&](int index) {
+        Click(PreviewControl("Local draw","##value").GetCenter());
+        auto* choices=GImGui->OpenPopupStack.back().Window;assert(choices && choices->Active);
+        Click(Items.at(ImHashStr(session.Draw(index)->title.data(),0,choices->GetID(index))).GetCenter());
+        assert(session.SelectedIndex()==static_cast<std::size_t>(index));
+    };
+    select(1);assert(session.Draw(1)->progress==0 && session.CurrentQuote().cost==20);
+    Click(PreviewControl("Spin preview").GetCenter());assert(session.Balance()==499870 && session.Draw(1)->progress==1 && session.Draw(0)->progress==2);
+    session.SkipReveal();select(0);assert(session.CurrentQuote().cost==150 && session.Draw(0)->progress==2);
+    popup=open();type("42");Click(key("Cancel").GetCenter());assert(session.Balance()==499870);
+    popup=open();type("18446744073709551616");Click(key("Apply").GetCenter());
+    assert(GImGui->OpenPopupStack.Size && session.Balance()==499870 && session.CurrentStatus()==spin_flex::Status::InvalidAmount);
+    type("18446744073709551615");Click(key("Apply").GetCenter());
+    assert(session.Balance()==std::numeric_limits<std::uint64_t>::max() && session.Draw(0)->progress==2);
     popup=open();Click(key("Clear").GetCenter());Click(key("Apply").GetCenter());
-    assert(!Config.ExtraMenu.UnlimitedCP && !currency_display::requested);
-    Config.ExtraMenu.CPDisplayAmount=currency_display::defaultAmount;
-    currency_display::Publish(false,currency_display::defaultAmount);
+    assert(GImGui->OpenPopupStack.Size && session.Balance()==std::numeric_limits<std::uint64_t>::max());
+    Click(key("0").GetCenter());Click(key("Apply").GetCenter());assert(session.Balance()==0 && session.Draw(0)->progress==2);
+    Click(PreviewControl("Spin preview").GetCenter());assert(session.Balance()==0 && session.Draw(0)->progress==2 && session.CurrentStatus()==spin_flex::Status::InsufficientCP);
+    Save(output/"spin-local-insufficient.ppm",1280,720);
     const ImVec2 sizes[]{{1280,720},{1280,576},{640,360},{360,720}};
     for(const auto size:sizes) {
         const int width=static_cast<int>(size.x),height=static_cast<int>(size.y);
-        StudioUI::CompactPosition=ImVec2(-1,-1);Config.ExtraMenu.UnlimitedCP=true;
+        StudioUI::CompactPosition=ImVec2(-1,-1);StudioUI::BottomInset=height==576?28:0;
         Frame(width,height);Frame(width,height);Content()->Scroll.y=0;Frame(width,height);Frame(width,height);
-        const bool twoColumns=Content()->WorkRect.GetWidth()>=StudioUI::S(490);
-        auto seed=Content()->ID;
-        if(twoColumns) seed=ImHashStr("##control_columns",0,seed);
-        seed=ImHashStr("##card",0,ImHashStr("Cod Points",0,seed));
-        const auto editId=ImHashStr("##cod_points",0,seed);
-        bool found=false;
-        for(int step=0;step<40;++step) {
-            const auto at=Items.find(editId);
-            if(at!=Items.end() && Content()->InnerClipRect.Contains(at->second.GetCenter())) {found=true;break;}
-            Content()->Scroll.y=std::min(Content()->ScrollMax.y,step*StudioUI::S(48));Frame(width,height);Frame(width,height);
+        const auto field=PreviewControl("##preview_cp",nullptr,width,height);assert(field.GetHeight()>=48);
+        char name[80];std::snprintf(name,sizeof(name),"spin-local-%dx%d.ppm",width,height);Save(output/name,width,height);
+        popup=open(width,height);Frame(width,height);Frame(width,height);
+        assert(popup->Pos.x>=0 && popup->Pos.y>=0 && popup->Pos.x+popup->Size.x<=width+1 &&
+            popup->Pos.y+popup->Size.y<=height-StudioUI::BottomInset+1);
+        for(const char* label:{"0","1","Clear","Delete","Cancel","Apply"}) {
+            const auto bounds=key(label);assert(bounds.GetWidth()>=48 && bounds.GetHeight()>=48);
         }
-        assert(found);Click(Items.at(editId).GetCenter(),width,height);
-        assert(GImGui->OpenPopupStack.Size);popup=GImGui->OpenPopupStack.back().Window;
-        Frame(width,height);Frame(width,height);
-        assert(popup && popup->Active && popup->Pos.x>=0 && popup->Pos.y>=0 &&
-            popup->Pos.x+popup->Size.x<=width+1 && popup->Pos.y+popup->Size.y<=height+1);
-        for(const char* label: {"0","1","Clear","Delete","Cancel","Apply"}) {
-            const auto bounds=key(label);assert(bounds.GetHeight()>=48 && bounds.GetWidth()>=48);
-        }
-        char name[64];std::snprintf(name,sizeof(name),"unlimited-cp-%dx%d.ppm",width,height);Save(output/name,width,height);
+        std::snprintf(name,sizeof(name),"spin-local-keypad-%dx%d.ppm",width,height);Save(output/name,width,height);
         if(!popup->InnerClipRect.Contains(key("Cancel").GetCenter())) {
             popup->Scroll.y=popup->ScrollMax.y;Frame(width,height);Frame(width,height);
         }
         Click(key("Cancel").GetCenter(),width,height);assert(!GImGui->OpenPopupStack.Size);
     }
-    Config.ExtraMenu.UnlimitedCP=false;Config.ExtraMenu.SpinToFlex=false;spin_flex::available=false;
-    currency_display::Set(false,currency_display::defaultAmount);StudioUI::CompactPosition=ImVec2(-1,-1);Frame();Frame();
-    std::puts("Cod Points: single field, touch keypad, 48-pixel targets, uint64 maximum, overflow rejection, empty reset, zero, Spin To Flex availability/toggle and four viewport bounds passed");
+    session.SetEnabled(false);StudioUI::LocalPreviewOpen=false;StudioUI::BottomInset=0;
+    StudioUI::CompactPosition=ImVec2(-1,-1);Frame();Frame();
+    std::puts("Local preview UI: CP debit/progression, double tap, animation/skip, hide/reopen retention, disable/resume, independent catalogs, visible input/funds errors and four touch layouts passed");
 }
 static ImVec2 AccessPoint(float x,float y) {return StudioUI::Add(StudioUI::AccessPosition,StudioUI::V(x,y));}
 static void AccessChecks(const std::filesystem::path& output) {
@@ -505,7 +526,7 @@ int main(int argc,char** argv) {
     StudioUI::Page=1;StudioUI::ContentVisible=true;io.DisplaySize=ImVec2(1280,720);io.DeltaTime=8.f;
     ImGui_ImplOpenGL3_NewFrame();ImGui::NewFrame();Background(1280,720);clay::Capture(1280,720,true,false,ImGui::GetTime());StudioUI::Draw();ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     Save(output/"video-later.ppm",1280,720);assert(glGetError()==GL_NO_ERROR);
-    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);DropdownChecks(output);CurrencyChecks(output);CachedDrawCheck();MultisampleCheck();
+    AccessChecks(output);InputChecks();SwipeChecks(output);CrosshairChecks(output);DropdownChecks(output);LocalPreviewChecks(output);CachedDrawCheck();MultisampleCheck();
     ImGui_ImplOpenGL3_Shutdown();ImGui::DestroyContext();eglTerminate(display);
     std::puts("Destination UI: production controls and frosted shader rendered in six layouts; balanced stacks and GL state passed");
     return 0;

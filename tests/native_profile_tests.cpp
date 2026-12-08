@@ -160,22 +160,6 @@ void LauncherReadiness(Module& module) {
             "launcher hooks can initialize after loader decoding");
 }
 
-void SpinReadiness(Module& module) {
-    const std::uintptr_t methods[]{0xC330C90,0x8A4E5CC,0x8F8EF68,0x8F8EB70};
-    const char* reason=nullptr;
-    for(const auto rva:methods) {
-        CodeCheck check{"Spin helper pending",rva,{}};
-        check.expected.fill(0xA5);
-        std::memcpy(module.bytes+rva,check.expected.data(),check.expected.size());
-        Require(!NativeProfileDetail::RequiresExactRuntimePrefix(rva),"encoded spin helpers wait for decoding");
-        Require(NativeProfileDetail::ValidateModule(module.base(),module.segments.data(),module.segments.size(),
-            &check,1,reason)==ValidationResult::ModuleUnavailable,"spin helper refuses encoded code");
-        module.bytes[rva]^=1;
-        Require(NativeProfileDetail::ValidateModule(module.base(),module.segments.data(),module.segments.size(),
-            &check,1,reason)==ValidationResult::Ready,"spin helper permits decoded code on the supported build");
-    }
-}
-
 void ReadableMappings(Module& module) {
     std::array<unsigned char, 16> actual{};
     constexpr std::uintptr_t anchor = 0xC913748;
@@ -300,7 +284,6 @@ int main(int argc, char** argv) {
         NoteParsing(module);
         ValidationPolicy(module);
         LauncherReadiness(module);
-        SpinReadiness(module);
         ReadableMappings(module);
         RetryAndPublish(module);
     }

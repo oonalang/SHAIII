@@ -1,220 +1,144 @@
 #include "../src/main/jni/System/Hooks/SpinToFlex.h"
-#include "../src/main/jni/System/Hooks/CurrencyDisplay.h"
-#include "../src/main/jni/Trigger/NativeProfile.h"
-#include "license_gate_stub.h"
-#include <array>
 #include <cassert>
+#include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
-#include <memory>
-#include <unordered_map>
-#include <unordered_set>
-#include <vector>
-#include <sys/mman.h>
-#include <unistd.h>
+#include <limits>
+#include <string>
+#include <tuple>
 
-using spin_flex::Address;
-using spin_flex::Method;
-constexpr Address base=0x100000;
-static std::vector<std::unique_ptr<unsigned char[]>> heap;
-static std::unordered_map<Address,std::size_t> sizes;
-static std::unordered_map<Address,void*> hooks;
-static bool profileReady=false,helpersReady=false,failHook=true,failAllocation=false,badCapacity=false,badEvent=false;
-static int hookCalls=0,paymentCalls=0,drawCalls=0,registrationCalls=0,closeCalls=0,revealCalls=0,recycleCalls=0,barriers=0;
-static Address lastSelf=0,lastContext=0,lastVisual=0,lastList=0,currentBox=0;
-static Method lastMethod=nullptr;
-static Address propClass=0,listClass=0,propArrayClass=0,eventClass=0,objectArrayClass=0;
-static void* readonlyObject=nullptr;
-template<class T> static T Get(Address at,std::size_t offset) {T result{};std::memcpy(&result,reinterpret_cast<void*>(at+offset),sizeof(T));return result;}
-template<class T> static void Put(Address at,std::size_t offset,T value) {std::memcpy(reinterpret_cast<void*>(at+offset),&value,sizeof(value));}
-static Address Allocate(std::size_t size) {
-    auto object=std::make_unique<unsigned char[]>(size);
-    const auto address=reinterpret_cast<Address>(object.get());heap.push_back(std::move(object));return address;
+using namespace spin_flex;
+constexpr RewardDefinition rewards[]{{1,"Demo badge",1,0},{2,"Demo charm",2,0},{3,"Demo trail",1,0},{4,"Demo showcase",1,0}};
+constexpr std::uint64_t prices[]{30,80,150,240};
+constexpr DrawDefinition definitions[]{
+    {17,"First demo",rewards,4,prices,4},{42,"Second demo",rewards,4,prices,4}
+};
+struct RandomPlan {std::uint64_t value=0;bool ok=true;std::size_t calls=0;};
+static bool Deterministic(void* context,std::uint64_t,std::uint64_t& value) noexcept {
+    auto& plan=*static_cast<RandomPlan*>(context);++plan.calls;value=plan.value;return plan.ok;
 }
-static Address Class(const char* name,std::size_t size) {
-    const auto klass=Allocate(0x500);Put(klass,0x10,reinterpret_cast<Address>(name));sizes[klass]=size;return klass;
+static auto State(const PreviewSession& session) {
+    const auto* a=session.Draw(0);const auto* b=session.Draw(1);
+    return std::make_tuple(session.Balance(),session.Enabled(),session.SelectedIndex(),session.Reveal().active,
+        session.Reveal().drawId,session.Reveal().rewardId,session.Reveal().elapsed,
+        a?a->progress:0,a?a->claimedMask:0,a?a->lastReward:0,b?b->progress:0,b?b->claimedMask:0);
 }
-static Address NewObject(Address klass) {
-    if(failAllocation) return 0;
-    if(readonlyObject) return reinterpret_cast<Address>(readonlyObject);
-    const auto object=Allocate(sizes.at(klass));Put(object,0,klass);return object;
-}
-static Address NewArray(Address klass,std::uintptr_t length) {
-    if(failAllocation) return 0;
-    const auto array=Allocate(0x20+length*sizeof(Address));Put(array,0,klass);
-    Put(array,0x18,length+(badCapacity?1:0));return array;
-}
-static void Barrier(Address field) {assert(field);++barriers;}
-static void PropConstructor(Address self,Method method) {
-    assert(!method && Get<Address>(self,0)==propClass);
-    Put(self,0x60,NewObject(listClass));Put(self,0x68,NewObject(listClass));
-}
-static Address PropClass() {return propClass;}
-static Address EventAlloc(void* placeholder,Method method) {assert(!placeholder && !method);return NewObject(eventClass);}
-static void EventCreate(Address self,std::uint32_t command,int type,bool broadcast,Address payload,Method method) {
-    assert(command==1090491 && type==0 && !broadcast && !method);
-    const auto params=NewArray(objectArrayClass,badEvent?2:1);Put(params,0x20,payload);Put(self,0x20,params);
-}
-static void EventRecycle(void* placeholder,Address event,Method method) {assert(!placeholder && event && !method);++recycleCalls;}
-static Address CurrentBox(void* placeholder,Method method) {assert(!placeholder && !method);return currentBox;}
-static bool Executable(Address) {return false;}
-static void Reveal(Address self,Address event,Method method) {
-    assert(!method && Get<unsigned char>(self,0x130)==1);
-    const auto params=Get<Address>(event,0x20);assert(Get<std::uint64_t>(params,0x18)==1);
-    lastList=Get<Address>(params,0x20);Put(self,0x188,lastList);
-    const int count=Get<int>(lastList,0x18);assert(count>=1 && count<=10);
-    const auto items=Get<Address>(lastList,0x10);std::unordered_set<std::uint64_t> ids;
-    for(int i=0;i<count;++i) {
-        const auto prop=Get<Address>(items,0x20+i*sizeof(Address));
-        assert(Get<Address>(prop,0)==propClass && Get<Address>(prop,0x60) && Get<Address>(prop,0x68));
-        const auto id=Get<std::uint64_t>(prop,0x90);assert(id>=100 && id<164 && ids.insert(id).second);
-        assert(Get<int>(prop,0x78)==1 && Get<unsigned>(prop,0x48)>=1 && Get<unsigned>(prop,0x48)<=3);
+static void Parsing() {
+    for(const auto value:{std::uint64_t{0},std::uint64_t{500000},std::uint64_t{9999999999999999999ULL},std::numeric_limits<std::uint64_t>::max()}) {
+        std::uint64_t parsed=123;assert(ParseAmount(Decimal(value).data(),parsed) && parsed==value);
     }
-    ++revealCalls;
-}
-static void OriginalRegister(Address self,Method method) {++registrationCalls;lastSelf=self;lastMethod=method;}
-static void OriginalClose(Address self,Method method) {++closeCalls;lastSelf=self;lastMethod=method;}
-static void OriginalPayment(Address self,Address context,Method method) {++paymentCalls;lastSelf=self;lastContext=context;lastMethod=method;}
-static void OriginalDraw(Address self,int,Method method) {++drawCalls;lastSelf=self;lastMethod=method;}
-static void OriginalSetReward(Address self,Address source,Address,int,int,Method method) {lastSelf=self;lastVisual=source;lastMethod=method;}
-namespace PhantomTrigger::NativeProfileDetail {
-bool ValidateEntrypoints(Address observed,const CodeCheck* checks,std::size_t count,const char*& failure) noexcept {
-    assert(observed==base);
-    if(count==5) {
-        const Address expected[]{0x8F7AE8C,0x8F94B64,0x57F3C98,0x8F88A6C,0x77FA1C8};
-        for(unsigned i=0;i<count;++i) assert(checks[i].rva==expected[i]);
-        failure=profileReady?nullptr:"Unsupported game library build ID";return profileReady;
+    for(const char* text:{"","-1","+1","1.5","1e3","12M"," 12","12 ","NaN","18446744073709551616","000000000000000000000"}) {
+        std::uint64_t value=123;assert(!ParseAmount(text,value) && value==123);
     }
-    if(count==13) {
-        const Address expected[]{0x33FE4B0,0x33FE73C,0xC330C90,0x33F0164,0x467530C,0x4591720,
-            0x337C0F0,0x7749584,0x8A4E5CC,0x77496B8,0x8F7AC6C,0x8F8A92C,0x8F8AFC8};
-        for(unsigned i=0;i<count;++i) assert(checks[i].rva==expected[i]);
-        failure=helpersReady?nullptr:"Waiting for decoded local reward message";return helpersReady;
-    }
-    assert(count==1 && (checks[0].rva==0x8F8EF68 || checks[0].rva==0x8F8EB70));return false;
+    std::uint64_t value=999;assert(!ParseAmount(std::string_view("12\0",3),value) && value==999);
+    assert(ParseAmount("00000000000000000000",value) && value==0);
+    std::puts("Amount: exact uint64 range, zero, malformed/signed/fractional/overflow input and unchanged output passed");
 }
+static void Transactions() {
+    RandomPlan plan;PreviewSession session(definitions,2,1,Deterministic,&plan);
+    assert(!session.Enabled() && session.Balance()==0 && session.Draw(0)->progress==0 && session.CurrentQuote().cost==30);
+    auto before=State(session);assert(session.Spin(session.CurrentQuote()).status==Status::Disabled && State(session)==before);
+    session.SetEnabled(true);assert(session.CurrentStatus()==Status::InsufficientCP);
+    before=State(session);assert(session.Spin(session.CurrentQuote()).status==Status::InsufficientCP && State(session)==before && plan.calls==0);
+    assert(session.ApplyBalance("500000")==Status::Ready);
+    const auto firstQuote=session.CurrentQuote();auto first=session.Spin(firstQuote);
+    assert(first.committed && first.cost==30 && first.balance==499970 && first.nextPrice==80 && first.rewardId==1);
+    assert(session.Reveal().active && session.Draw(0)->progress==1 && session.Draw(0)->Claimed(0));
+    before=State(session);assert(!session.Spin(firstQuote).committed && State(session)==before && plan.calls==1);
+    assert(session.SelectDraw(42)==Status::Revealing && State(session)==before);
+    session.Advance(.1f);const auto elapsed=session.Reveal().elapsed;
+    session.SetEnabled(false);session.Advance(1000);assert(session.Reveal().elapsed==elapsed);
+    session.SetEnabled(true);assert(session.Balance()==499970 && session.Draw(0)->progress==1);
+    session.SkipReveal();session.SkipReveal();assert(session.Balance()==499970 && session.Draw(0)->progress==1);
+    before=State(session);assert(session.Spin(firstQuote).status==Status::QuoteChanged && State(session)==before);
+    const auto second=session.Spin(session.CurrentQuote());assert(second.committed && second.rewardId!=first.rewardId && session.Balance()==499890);
+    session.Advance(std::numeric_limits<float>::quiet_NaN());session.Advance(std::numeric_limits<float>::infinity());session.Advance(-1);
+    assert(session.Reveal().elapsed==0);
+    for(int frame=0;frame<1000;++frame) session.Advance(1.f/120.f);
+    assert(!session.Reveal().active && session.Balance()==499890 && session.Draw(0)->progress==2 && session.CurrentQuote().cost==150);
+    before=State(session);assert(session.ApplyBalance("-1")==Status::InvalidAmount && State(session)==before);
+    assert(session.CurrentStatus()==Status::InvalidAmount);
+    assert(session.ApplyBalance("1000")==Status::Ready && session.Draw(0)->progress==2 && session.CurrentQuote().cost==150);
+    assert(session.SelectDraw(42)==Status::Ready && session.CurrentQuote().cost==30 && session.Draw(1)->progress==0);
+    assert(session.Spin(session.CurrentQuote()).committed && session.Balance()==970 && session.Draw(1)->progress==1);
+    session.SkipReveal();assert(session.SelectDraw(17)==Status::Ready && session.Draw(0)->progress==2 && session.CurrentQuote().cost==150);
+    for(int i=0;i<2;++i) {assert(session.Spin(session.CurrentQuote()).committed);session.SkipReveal();}
+    assert(session.CurrentStatus()==Status::Completed && session.Draw(0)->progress==4 && session.Draw(0)->claimedMask==15);
+    before=State(session);assert(session.Spin(session.CurrentQuote()).status==Status::Completed && State(session)==before);
+    PreviewSession fresh(definitions,2);assert(fresh.Balance()==0 && !fresh.Reveal().active && fresh.Draw(0)->progress==0 && fresh.Draw(1)->progress==0);
+    std::puts("Transactions: 500000 -> 499970 -> 499890, atomic failures, double tap, pause/resume, skip, independent catalogs, progression and completion passed");
 }
-extern "C" int DobbyHook(void* address,void* replacement,void** original) {
-    const auto rva=reinterpret_cast<Address>(address)-base;++hookCalls;
-    switch(rva) {
-        case 0x8F7AE8C:*original=reinterpret_cast<void*>(OriginalRegister);break;
-        case 0x8F94B64:*original=reinterpret_cast<void*>(OriginalClose);break;
-        case 0x57F3C98:*original=reinterpret_cast<void*>(OriginalPayment);break;
-        case 0x8F88A6C:*original=reinterpret_cast<void*>(OriginalDraw);break;
-        case 0x77FA1C8:*original=reinterpret_cast<void*>(OriginalSetReward);if(failHook) return -1;break;
-        default:assert(false);
+static void Boundaries() {
+    RandomPlan plan;PreviewSession session(definitions,2,1,Deterministic,&plan);session.SetEnabled(true);
+    session.ApplyBalance("30");assert(session.Spin(session.CurrentQuote()).committed && session.Balance()==0);session.SkipReveal();
+    session.ApplyBalance("18446744073709551615");
+    auto quote=session.CurrentQuote();++quote.cost;const auto before=State(session);
+    assert(session.Spin(quote).status==Status::QuoteChanged && State(session)==before);
+    plan.ok=false;assert(session.Spin(session.CurrentQuote()).status==Status::RandomUnavailable && State(session)==before);
+    plan.ok=true;plan.value=999;assert(session.Spin(session.CurrentQuote()).status==Status::RandomUnavailable && State(session)==before);
+    constexpr RewardDefinition only[]{{99,"Full-width demo",1,0}};
+    constexpr std::uint64_t maximumPrice[]{std::numeric_limits<std::uint64_t>::max()};
+    const DrawDefinition huge[]{ {8,"Maximum price demo",only,1,maximumPrice,1} };
+    PreviewSession maximum(huge,1);maximum.SetEnabled(true);maximum.ApplyBalance("18446744073709551615");
+    assert(maximum.Spin(maximum.CurrentQuote()).committed && maximum.Balance()==0);
+    constexpr std::uint64_t freePrice[]{0};const DrawDefinition freeDraw[]{ {9,"Free demo",only,1,freePrice,1} };
+    PreviewSession free(freeDraw,1);free.SetEnabled(true);assert(free.Spin(free.CurrentQuote()).committed && free.Balance()==0);
+    std::puts("Bounds: exact/full-width/free prices, forged quotes, unavailable RNG and out-of-range RNG leave no partial debit or award");
+}
+static void Catalogs() {
+    const auto invalid=[](const DrawDefinition* input,std::size_t count) {
+        PreviewSession session(input,count);session.SetEnabled(true);session.ApplyBalance("500000");const auto before=State(session);
+        assert(session.CurrentQuote().status==Status::InvalidDefinition);
+        assert(session.Spin(session.CurrentQuote()).status==Status::InvalidDefinition && State(session)==before);
+    };
+    invalid(nullptr,0);invalid(definitions,maxDraws+1);
+    auto draw=definitions[0];draw.rewardCount=0;invalid(&draw,1);
+    draw=definitions[0];draw.rewardCount=maxRewards+1;invalid(&draw,1);
+    draw=definitions[0];draw.priceCount=3;invalid(&draw,1);
+    draw=definitions[0];draw.priceCount=maxPrices+1;invalid(&draw,1);
+    draw=definitions[0];draw.prices=nullptr;invalid(&draw,1);
+    draw=definitions[0];draw.id=0;invalid(&draw,1);
+    draw=definitions[0];draw.title="";invalid(&draw,1);
+    const DrawDefinition duplicateDraws[]{definitions[0],definitions[0]};invalid(duplicateDraws,2);
+    RewardDefinition duplicateRewards[]{rewards[0],rewards[0]};draw=definitions[0];draw.rewards=duplicateRewards;draw.rewardCount=2;invalid(&draw,1);
+    duplicateRewards[1]=rewards[1];duplicateRewards[1].quantity=0;invalid(&draw,1);
+    duplicateRewards[1]=rewards[1];duplicateRewards[1].name="";invalid(&draw,1);
+    duplicateRewards[0].weight=std::numeric_limits<std::uint64_t>::max();duplicateRewards[1]=rewards[1];duplicateRewards[1].weight=1;invalid(&draw,1);
+    RandomPlan plan;RewardDefinition weighted[]{ {10,"Weighted demo",1,7},{11,"Zero-weight demo",1,0},{12,"Zero-weight fallback",1,0} };
+    draw=definitions[0];draw.rewards=weighted;draw.rewardCount=3;
+    PreviewSession session(&draw,1,1,Deterministic,&plan);session.SetEnabled(true);session.ApplyBalance("1000");plan.value=6;
+    assert(session.Spin(session.CurrentQuote()).rewardId==10);session.SkipReveal();plan.value=0;
+    assert(session.Spin(session.CurrentQuote()).rewardId==11);session.SkipReveal();assert(session.Spin(session.CurrentQuote()).rewardId==12);
+    std::puts("Catalogs: empty/oversize/duplicate/invalid definitions, checked weight overflow, weighted selection and zero-weight uniform fallback passed");
+}
+static void OwnedDefinitionsAndRandom() {
+    auto owned=[] {
+        std::string title="Owned local title",name="Owned local reward";
+        const RewardDefinition reward[]{ {7,name,1,0} };const std::uint64_t price[]{30};
+        const DrawDefinition definition[]{ {7,title,reward,1,price,1} };
+        return PreviewSession(definition,1);
+    }();
+    const auto* copied=owned.Draw(0);assert(copied && copied->valid);
+    assert(std::string_view(copied->title.data())=="Owned local title" && std::string_view(copied->rewards[0].name.data())=="Owned local reward");
+    for(unsigned seed=1;seed<=100;++seed) {
+        PreviewSession a(definitions,2,seed),b(definitions,2,seed);a.SetEnabled(true);b.SetEnabled(true);
+        a.ApplyBalance("500000");b.ApplyBalance("500000");
+        std::uint64_t mask=0;
+        for(int spin=0;spin<4;++spin) {
+            const auto x=a.Spin(a.CurrentQuote()),y=b.Spin(b.CurrentQuote());
+            assert(x.committed && y.committed && x.rewardId==y.rewardId && !(mask&(std::uint64_t{1}<<x.rewardId)));
+            mask|=std::uint64_t{1}<<x.rewardId;a.SkipReveal();b.SkipReveal();
+        }
     }
-    hooks[rva]=replacement;return 0;
+    std::puts("Lifetime/RNG: copied catalog names survive source destruction; 100 seeded sessions select without duplicates deterministically");
 }
 int main(int argc,char** argv) {
-    using namespace spin_flex;
-    propClass=Class("Prop",0x98);listClass=Class("List`1",0x28);propArrayClass=Class("Prop[]",0x20);
-    eventClass=Class("BaseEventMsg",0x28);objectArrayClass=Class("Object[]",0x20);
-    const auto ctrlClass=Class("LuckyDrawController",0x208),viewClass=Class("LuckyDrawView",0x300);
-    const auto ctxClass=Class("LuckyDrawPaymentContext",0xC0),boxClass=Class("LuckyBoxInfo",0xB0);
-    const auto rewardClass=Class("BoxShowPropInfo",0xC0),buttonClass=Class("LuckyDrawBuyBtnView_Version2",0x1E0);
-    const auto shopClass=Class("CodmShopItem",0x78),configClass=Class("ShopConfig",0x210),paymentInfoClass=Class("ShopPaymentInfo",0x130);
-    const auto shop=NewObject(shopClass),shopConfig=NewObject(configClass),paymentList=NewObject(listClass);
-    const auto paymentItems=NewArray(objectArrayClass,4);
-    std::array<Address,4> paymentInfo{};
-    for(unsigned i=0;i<paymentInfo.size();++i) {
-        paymentInfo[i]=NewObject(paymentInfoClass);Put(paymentInfo[i],0x24,2);
-        Put(paymentItems,0x20+i*sizeof(Address),paymentInfo[i]);
+    auto& current=Current();assert(current.Balance()==0 && !current.Enabled() && !current.Reveal().active);
+    for(std::size_t i=0;i<current.DrawCount();++i) assert(current.Draw(i)->progress==0 && current.Draw(i)->claimedMask==0);
+    if(argc>1 && std::strcmp(argv[1],"--fresh-process")==0) {
+        std::puts("Fresh host process: zero balance, no rewards/progression and no reveal state; Android restart remains unverified");return 0;
     }
-    Put(paymentList,0x10,paymentItems);Put(paymentList,0x18,4);Put(shopConfig,0x208,paymentList);Put(shop,0x18,shopConfig);
-    const auto controller=NewObject(ctrlClass),view=NewObject(viewClass),context=NewObject(ctxClass),button=NewObject(buttonClass);
-    const auto box=NewObject(boxClass),manager=Allocate(0x50),got=NewObject(listClass),animator=Allocate(0x18);
-    const auto delegate=Allocate(0x60);Put(delegate,0x20,controller);Put(context,0xB0,delegate);
-    Put(controller,0xA0,view);Put(controller,0x1C8,got);Put(controller,0x130,std::uint8_t{0});
-    Put(controller,0x120,animator);
-    Put(view,0xF8,button);Put(button,0x1D0,context);Put(view,0x108,manager);
-    const auto priceFlags=argc>1?static_cast<std::uint32_t>(std::strtoul(argv[1],nullptr,10)):0;
-    Put(context,0x28,box);Put(context,0x18,30);Put(context,0x44,1);Put(context,0x34,priceFlags);
-    Put(context,0x20,shop);Put(context,0x30,1);
-    Put(box,0x1C,std::uint32_t{77});currentBox=box;
-    const auto catalog=NewObject(listClass),catalogItems=NewArray(objectArrayClass,12),prototype=NewObject(listClass);
-    Put(catalog,0x10,catalogItems);Put(catalog,0x18,12);Put(box,0x90,catalog);
-    Put(prototype,0x10,NewArray(propArrayClass,0));Put(box,0x88,prototype);
-    std::array<Address,12> rewards{};
-    for(unsigned i=0;i<rewards.size();++i) {
-        const auto reward=rewards[i]=NewObject(rewardClass);
-        Put(reward,0x5C,100+i);Put(reward,0x58,std::uint32_t{1});Put(reward,0x64,std::uint32_t{1});Put(reward,0x68,std::uint32_t{3});
-        Put(reward,0x98,i==0?1.:0.);Put(catalogItems,0x20+i*sizeof(Address),reward);
-    }
-    Put(rewards[11],0x18,std::uint8_t{1});
-    std::array<std::array<unsigned char,0xC0>,12> catalogBefore{};
-    for(unsigned i=0;i<rewards.size();++i) std::memcpy(catalogBefore[i].data(),reinterpret_cast<void*>(rewards[i]),0xC0);
-    const Services services{NewObject,NewArray,Barrier,PropConstructor,PropClass,EventAlloc,EventCreate,EventRecycle,CurrentBox,Reveal,Executable};
-    assert(!Install(base,&services) && hookCalls==0);
-    profileReady=true;assert(!Install(base,&services) && hookCalls==5);
-    failHook=false;assert(!Install(base,&services) && hookCalls==6);
-    helpersReady=true;Services missing=services;missing.eventCreate=nullptr;
-    assert(!Install(base,&missing) && hookCalls==6);
-    assert(Install(base,&services) && available && hookCalls==6 && !Install(base+4096,&services));
-    const auto registerView=reinterpret_cast<void(*)(Address,Method)>(hooks.at(0x8F7AE8C));
-    const auto close=reinterpret_cast<void(*)(Address,Method)>(hooks.at(0x8F94B64));
-    const auto payment=reinterpret_cast<void(*)(Address,Address,Method)>(hooks.at(0x57F3C98));
-    const auto draw=reinterpret_cast<void(*)(Address,int,Method)>(hooks.at(0x8F88A6C));
-    const auto setReward=reinterpret_cast<void(*)(Address,Address,Address,int,int,Method)>(hooks.at(0x77FA1C8));
-    const Method metadata=&services;
-    Publish(false);registerView(controller,metadata);assert(registrationCalls==1 && lastSelf==controller && lastMethod==metadata);
-    payment(9,context,metadata);draw(controller,0,metadata);
-    assert(paymentCalls==1 && drawCalls==1 && lastMethod==metadata);
-    Publish(true);currency_display::Set(true,1000);currency_display::available=false;
-    payment(9,context,metadata);assert(revealCalls==1 && currency_display::amount==970 && paymentCalls==1);
-    assert(Get<unsigned char>(controller,0x130)==0 && recycleCalls==1 && barriers>=2);
-    currency_display::available=true;
-    currency_display::Publish(true,1000);assert(currency_display::amount==970);
-    setReward(manager,rewards[0],0,0,0,metadata);
-    assert(lastVisual!=rewards[0] && Get<unsigned char>(lastVisual,0x18)==1 && lastMethod==metadata);
-    Publish(false);setReward(manager,rewards[0],0,0,0,metadata);assert(lastVisual==rewards[0]);Publish(true);
-    payment(9,context,metadata);assert(revealCalls==2 && currency_display::amount==940);
-    const auto second=Get<Address>(Get<Address>(lastList,0x10),0x20);assert(Get<std::uint64_t>(second,0x90)!=100);
-    const auto before=revealCalls;const auto balance=currency_display::amount.load();
-    failAllocation=true;payment(9,context,metadata);failAllocation=false;
-    badCapacity=true;payment(9,context,metadata);badCapacity=false;
-    badEvent=true;payment(9,context,metadata);badEvent=false;
-    license_test::allowed=false;payment(9,context,metadata);license_test::allowed=true;
-    currency_display::Set(false,balance);payment(9,context,metadata);currency_display::Set(true,balance);
-    Put(animator,0x10,1);payment(9,context,metadata);Put(animator,0x10,0);
-    Put(controller,0x1C0,std::uint8_t{1});payment(9,context,metadata);Put(controller,0x1C0,std::uint8_t{0});
-    Put(context,0x18,-1);payment(9,context,metadata);Put(context,0x18,30);
-    for(const int type:{1,3,7}) {
-        Put(paymentInfo[0],0x24,type);Put(context,0x34,std::uint32_t{2});payment(9,context,metadata);
-    }
-    Put(paymentInfo[0],0x24,2);Put(context,0x34,priceFlags);
-    Put(context,0x30,0);payment(9,context,metadata);Put(context,0x30,5);payment(9,context,metadata);Put(context,0x30,1);
-    Put(context,0x20,Address{1});payment(9,context,metadata);Put(context,0x20,shop);
-    Put(shop,0x18,Address{1});payment(9,context,metadata);Put(shop,0x18,shopConfig);
-    Put(paymentItems,0x20,Address{1});payment(9,context,metadata);Put(paymentItems,0x20,paymentInfo[0]);
-    Put(paymentList,0x18,33);payment(9,context,metadata);Put(paymentList,0x18,4);
-    Put(context,0x44,11);payment(9,context,metadata);Put(context,0x44,1);
-    Put(context,0x28,Address{1});payment(9,context,metadata);Put(context,0x28,box);
-    Put(button,0x1D0,Address{1});payment(9,context,metadata);Put(button,0x1D0,context);
-    payment(9,1,metadata);draw(1,0,metadata);
-    assert(revealCalls==before && currency_display::amount==balance && paymentCalls==1 && drawCalls==1);
-    currency_display::Set(true,29);payment(9,context,metadata);assert(revealCalls==before && currency_display::amount==29);
-    currency_display::Set(true,5000);close(controller,metadata);assert(closeCalls==1 && lastMethod==metadata);
-    Put(paymentInfo[0],0x24,1);Put(context,0x30,2);
-    payment(9,context,metadata);assert(revealCalls==before+1);
-    Put(paymentInfo[0],0x24,2);Put(context,0x30,1);
-    Put(context,0x44,8);payment(9,context,metadata);assert(revealCalls==before+2 && Get<int>(lastList,0x18)==8);
-    payment(9,context,metadata);assert(revealCalls==before+2 && paymentCalls==1);
-    for(unsigned i=0;i<rewards.size();++i) assert(std::memcmp(catalogBefore[i].data(),reinterpret_cast<void*>(rewards[i]),0xC0)==0);
-    Put(box,0x1C,std::uint32_t{78});Put(context,0x44,1);
-    const auto legacy=NewObject(Class("LuckyDrawBuyBtnView",0x1E0));
-    Put(view,0xF8,Address{0});Put(view,0xF0,legacy);Put(legacy,0x178,box);Put(legacy,0x168,20);
-    Put(legacy,0x170,shop);Put(legacy,0x194,1);Put(legacy,0x184,priceFlags);Put(legacy,0x180,4);
-    Put(paymentInfo[0],0x24,1);
-    const auto legacyBalance=currency_display::amount.load();draw(controller,3,metadata);assert(currency_display::amount==legacyBalance);
-    draw(controller,4,metadata);assert(currency_display::amount==legacyBalance-20 && drawCalls==1);
-    const auto page=static_cast<std::size_t>(sysconf(_SC_PAGESIZE));
-    readonlyObject=mmap(nullptr,page,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);assert(readonlyObject!=MAP_FAILED);
-    Put(reinterpret_cast<Address>(readonlyObject),0,listClass);assert(mprotect(readonlyObject,page,PROT_READ)==0);
-    const auto failureBalance=currency_display::amount.load();draw(controller,4,metadata);assert(currency_display::amount==failureBalance);
-    munmap(readonlyObject,page);readonlyObject=nullptr;
-    Publish(false);payment(9,context,metadata);draw(controller,4,metadata);
-    assert(paymentCalls==2 && drawCalls==2);
-    std::printf("Spin To Flex: price flags %u, selected CP payment, display-independent local debit/reveal, non-CP refusal, unique rewards, owned clones, native ABI, allocation failures and purchase passthrough only when off passed\n",priceFlags);
+    Parsing();Transactions();Boundaries();Catalogs();OwnedDefinitionsAndRandom();
+    current.SetEnabled(true);current.ApplyBalance("500000");assert(current.Spin(current.CurrentQuote()).committed);
+    std::puts("Isolated Spin To Flex core acceptance matrix passed");
 }

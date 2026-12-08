@@ -4,7 +4,7 @@
 
 [OPTIMIZED branch audit, changes and verification](docs/OPTIMIZATION_REVIEW.md)
 
-[Cod Points controls](docs/UNLIMITED_CP_DISPLAY.md) · [Session-only Lucky Draw previews](docs/SPIN_TO_FLEX.md)
+[Spin To Flex local preview: implementation, use, tests and limitations](docs/SPIN_TO_FLEX.md)
 
 SHAIII's uploaded `JAYHAXX REBRAND (1).zip` is extracted here as an editable Android project. The original ZIP remains unchanged. The feature migration comes from `oonalang/NPC`, branch `SHAI-REUI-IMPORT`, commit `8a418713e66d1c70b1be66e7d1b287b8b8c16856`, and is adapted to SHAIII's existing configuration and SkinHax runtime, with the SHAI panel’s signed-session login client.
 
@@ -26,6 +26,8 @@ The preview uses a checkerboard to make background blur visible. It renders the 
 | Equippable blueprints with tiers | Settings | Native equip / selection / equipped-state hooks; All, Mythic, Legendary, Epic and Common filters |
 
 `Migration/FeatureRuntime.h` installs and publishes the migrated controls. `Security/LicenseRuntime.cpp` verifies and renews the SHAI panel’s signed sessions; migrated feature hooks check its capabilities. Blueprint equipment uses `OblivionSkinHax::DatabaseSnapshot()` and `SelectSkin()` so its existing skin pipeline stays in use. The overlapping legacy hitbox hook is removed from installation.
+
+Spin To Flex is available under **Memory → Lucky Draw → Open local preview**. Its simulated CP, two demo catalogs, price progression and reward reveals are owned by the overlay and reset on a full process restart. The preview is labeled LOCAL PREVIEW and does not use the game wallet, inventory, payment handlers or server transactions. Demo prices and selection rules are fictional. See the linked implementation report for validation and device limits.
 
 The imported native profiles target the NPC 1.6.59 ARM64 game build. Startup checks the supported binary and entrypoints before installing the migrated hooks. Pickup and fatigue controls remain disabled while their native hooks are unavailable.
 
@@ -83,7 +85,6 @@ Both native targets were compiled successfully with NDK r22. A complete APK and 
 tests/run-trigger-tests.sh
 tests/run-slide-fatigue-tests.sh
 tests/run-migrated-feature-tests.sh
-tests/run-currency-display-tests.sh
 tests/run-spin-flex-tests.sh
 tests/run-esp-stability-tests.sh
 tests/run-ui-assets-tests.sh

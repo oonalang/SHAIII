@@ -49,10 +49,6 @@ const char* PendingDecodeReason(std::uintptr_t rva) noexcept {
         case 0x532DF40: return "Waiting for decoded Transform.get_position (0x532DF40)";
         case 0x6700AF4: return "Waiting for decoded vehicle target center (0x6700AF4)";
         case 0x670D614: return "Waiting for decoded vehicle liveness (0x670D614)";
-        case 0xC330C90: return "Waiting for decoded managed array allocator (0xC330C90)";
-        case 0x8A4E5CC: return "Waiting for decoded local reward message (0x8A4E5CC)";
-        case 0x8F8EF68: return "Waiting for decoded Lucky Draw animation (0x8F8EF68)";
-        case 0x8F8EB70: return "Waiting for decoded Lucky Draw reward refresh (0x8F8EB70)";
         default:
             return nullptr;
     }
