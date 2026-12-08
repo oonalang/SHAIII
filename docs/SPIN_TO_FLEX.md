@@ -75,8 +75,8 @@ Before installing hooks, the code verifies the module build ID, executable segme
 
 A transaction runs on the calling game/UI thread:
 
-1. Check feature access, CP display readiness, active controller, idle animator and absence of a pending result.
-2. Read the native CP quote and buy count. Require CP currency type 2, nonnegative price, and 1–10 results.
+1. Check feature access, an enabled local CP balance, active controller, idle animator and absence of a pending result. Native CP-label hook readiness is independent of local spending.
+2. Read the native quote, payment index and buy count. Resolve the selected `ShopPaymentInfo` from `CodmShopItem.m_ShopConfig` → `ShopConfig.PaymentList`, using the native one-based payment index. Require its `PaymentType` to be CP/diamond type 2, a nonnegative final price, and 1–10 results.
 3. Match the quote's box object to the active native catalog. Read a stable snapshot containing at most 64 reward entries.
 4. Exclude server-received slots and slots already received locally for that box. Select without replacement for this spin, and choose quantities within the catalog's bounds.
 5. Construct a real GC-managed `List<Prop>`, its `Prop[]`, and each `Prop` using verified native allocators. Reuse type identities from the existing initialised deposit list and resolve the Prop class through the checked serializer metadata reference. Initialise each Prop with its native constructor.
@@ -99,6 +99,14 @@ Received grid states use a separate GC-managed `BoxShowPropInfo` clone. The clon
 Instance callbacks preserve their native instance and method-metadata arguments. Generated static helpers use the placeholder argument where required. `BaseEventMsg.CreateEventMsg` is an instance method and is called on the event returned by the pool. The object/array allocation helpers use their native helper signatures.
 
 Managed objects use the native GC heap. There are no static C++ buffers pretending to be managed objects. Array capacity, list class, allocated class and event payload shape are checked before presentation. Managed field reads and copies use `managed_read`; invalid or read-only memory causes an unsuccessful local transaction. Reference writes receive a GC write barrier. New reward models stay on the calling thread's stack or in managed references during construction and are retained by the native controller after reveal.
+
+## Paid-draw currency fix
+
+The initial implementation incorrectly read `LuckyDrawPaymentContext.CurrentPriceType` at `0x34`, or the legacy button's `m_currentPriceType` at `0x184`, as a currency enum. Those fields contain `LuckyDrawPriceType` discount flags: OriginPrice = 0, CommonDiscount = 1, Free = 2, LimitDiscount = 32, DrawLimitDiscount = 64 and ActivityCoupon = 128. Requiring that field to equal 2 rejected ordinary paid draws. The original fixture also used 2 in that field and failed to expose the mistake.
+
+The fixed reader uses `CodmShopItem.m_ShopConfig` at `0x18`, `ShopConfig.PaymentList` at `0x208`, the selected one-based payment index, and `ShopPaymentInfo.PaymentType` at `0x24`. The dump's native static `CodmShopItem.GetShopPaymentInfo(ShopConfig,int)` at `0xBC53998` also selects `PaymentList[paymentIndex - 1]`. Reads are bounded to 32 payment options and validate the model types. Neither the context nor legacy discount flags decide the currency.
+
+The regression fixture uses actual CP payment models with price flags 0, 1, 32, 64, 128 and 161. The normal-price fixture fails at the first reveal assertion on the original code and passes after the reader is corrected. It also checks selection of non-first payment options, refuses coins/items/coupons even when price flags equal 2, and rejects missing or malformed payment models. Local spending remains available while the separate CP-label formatter hooks initialise; an enabled configured local balance is still required.
 
 ## Reproducing validation
 

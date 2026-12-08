@@ -5,6 +5,7 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <unordered_map>
@@ -106,20 +107,31 @@ extern "C" int DobbyHook(void* address,void* replacement,void** original) {
     }
     hooks[rva]=replacement;return 0;
 }
-int main() {
+int main(int argc,char** argv) {
     using namespace spin_flex;
     propClass=Class("Prop",0x98);listClass=Class("List`1",0x28);propArrayClass=Class("Prop[]",0x20);
     eventClass=Class("BaseEventMsg",0x28);objectArrayClass=Class("Object[]",0x20);
     const auto ctrlClass=Class("LuckyDrawController",0x208),viewClass=Class("LuckyDrawView",0x300);
     const auto ctxClass=Class("LuckyDrawPaymentContext",0xC0),boxClass=Class("LuckyBoxInfo",0xB0);
     const auto rewardClass=Class("BoxShowPropInfo",0xC0),buttonClass=Class("LuckyDrawBuyBtnView_Version2",0x1E0);
+    const auto shopClass=Class("CodmShopItem",0x78),configClass=Class("ShopConfig",0x210),paymentInfoClass=Class("ShopPaymentInfo",0x130);
+    const auto shop=NewObject(shopClass),shopConfig=NewObject(configClass),paymentList=NewObject(listClass);
+    const auto paymentItems=NewArray(objectArrayClass,4);
+    std::array<Address,4> paymentInfo{};
+    for(unsigned i=0;i<paymentInfo.size();++i) {
+        paymentInfo[i]=NewObject(paymentInfoClass);Put(paymentInfo[i],0x24,2);
+        Put(paymentItems,0x20+i*sizeof(Address),paymentInfo[i]);
+    }
+    Put(paymentList,0x10,paymentItems);Put(paymentList,0x18,4);Put(shopConfig,0x208,paymentList);Put(shop,0x18,shopConfig);
     const auto controller=NewObject(ctrlClass),view=NewObject(viewClass),context=NewObject(ctxClass),button=NewObject(buttonClass);
     const auto box=NewObject(boxClass),manager=Allocate(0x50),got=NewObject(listClass),animator=Allocate(0x18);
     const auto delegate=Allocate(0x60);Put(delegate,0x20,controller);Put(context,0xB0,delegate);
     Put(controller,0xA0,view);Put(controller,0x1C8,got);Put(controller,0x130,std::uint8_t{0});
     Put(controller,0x120,animator);
     Put(view,0xF8,button);Put(button,0x1D0,context);Put(view,0x108,manager);
-    Put(context,0x28,box);Put(context,0x18,30);Put(context,0x44,1);Put(context,0x34,std::uint32_t{2});
+    const auto priceFlags=argc>1?static_cast<std::uint32_t>(std::strtoul(argv[1],nullptr,10)):0;
+    Put(context,0x28,box);Put(context,0x18,30);Put(context,0x44,1);Put(context,0x34,priceFlags);
+    Put(context,0x20,shop);Put(context,0x30,1);
     Put(box,0x1C,std::uint32_t{77});currentBox=box;
     const auto catalog=NewObject(listClass),catalogItems=NewArray(objectArrayClass,12),prototype=NewObject(listClass);
     Put(catalog,0x10,catalogItems);Put(catalog,0x18,12);Put(box,0x90,catalog);
@@ -149,9 +161,10 @@ int main() {
     Publish(false);registerView(controller,metadata);assert(registrationCalls==1 && lastSelf==controller && lastMethod==metadata);
     payment(9,context,metadata);draw(controller,0,metadata);
     assert(paymentCalls==1 && drawCalls==1 && lastMethod==metadata);
-    Publish(true);currency_display::Set(true,1000);currency_display::available=true;
+    Publish(true);currency_display::Set(true,1000);currency_display::available=false;
     payment(9,context,metadata);assert(revealCalls==1 && currency_display::amount==970 && paymentCalls==1);
     assert(Get<unsigned char>(controller,0x130)==0 && recycleCalls==1 && barriers>=2);
+    currency_display::available=true;
     currency_display::Publish(true,1000);assert(currency_display::amount==970);
     setReward(manager,rewards[0],0,0,0,metadata);
     assert(lastVisual!=rewards[0] && Get<unsigned char>(lastVisual,0x18)==1 && lastMethod==metadata);
@@ -163,12 +176,19 @@ int main() {
     badCapacity=true;payment(9,context,metadata);badCapacity=false;
     badEvent=true;payment(9,context,metadata);badEvent=false;
     license_test::allowed=false;payment(9,context,metadata);license_test::allowed=true;
-    currency_display::available=false;payment(9,context,metadata);currency_display::available=true;
     currency_display::Set(false,balance);payment(9,context,metadata);currency_display::Set(true,balance);
     Put(animator,0x10,1);payment(9,context,metadata);Put(animator,0x10,0);
     Put(controller,0x1C0,std::uint8_t{1});payment(9,context,metadata);Put(controller,0x1C0,std::uint8_t{0});
     Put(context,0x18,-1);payment(9,context,metadata);Put(context,0x18,30);
-    Put(context,0x34,std::uint32_t{1});payment(9,context,metadata);Put(context,0x34,std::uint32_t{2});
+    for(const int type:{1,3,7}) {
+        Put(paymentInfo[0],0x24,type);Put(context,0x34,std::uint32_t{2});payment(9,context,metadata);
+    }
+    Put(paymentInfo[0],0x24,2);Put(context,0x34,priceFlags);
+    Put(context,0x30,0);payment(9,context,metadata);Put(context,0x30,5);payment(9,context,metadata);Put(context,0x30,1);
+    Put(context,0x20,Address{1});payment(9,context,metadata);Put(context,0x20,shop);
+    Put(shop,0x18,Address{1});payment(9,context,metadata);Put(shop,0x18,shopConfig);
+    Put(paymentItems,0x20,Address{1});payment(9,context,metadata);Put(paymentItems,0x20,paymentInfo[0]);
+    Put(paymentList,0x18,33);payment(9,context,metadata);Put(paymentList,0x18,4);
     Put(context,0x44,11);payment(9,context,metadata);Put(context,0x44,1);
     Put(context,0x28,Address{1});payment(9,context,metadata);Put(context,0x28,box);
     Put(button,0x1D0,Address{1});payment(9,context,metadata);Put(button,0x1D0,context);
@@ -176,14 +196,17 @@ int main() {
     assert(revealCalls==before && currency_display::amount==balance && paymentCalls==1 && drawCalls==1);
     currency_display::Set(true,29);payment(9,context,metadata);assert(revealCalls==before && currency_display::amount==29);
     currency_display::Set(true,5000);close(controller,metadata);assert(closeCalls==1 && lastMethod==metadata);
+    Put(paymentInfo[0],0x24,1);Put(context,0x30,2);
     payment(9,context,metadata);assert(revealCalls==before+1);
+    Put(paymentInfo[0],0x24,2);Put(context,0x30,1);
     Put(context,0x44,8);payment(9,context,metadata);assert(revealCalls==before+2 && Get<int>(lastList,0x18)==8);
     payment(9,context,metadata);assert(revealCalls==before+2 && paymentCalls==1);
     for(unsigned i=0;i<rewards.size();++i) assert(std::memcmp(catalogBefore[i].data(),reinterpret_cast<void*>(rewards[i]),0xC0)==0);
     Put(box,0x1C,std::uint32_t{78});Put(context,0x44,1);
     const auto legacy=NewObject(Class("LuckyDrawBuyBtnView",0x1E0));
     Put(view,0xF8,Address{0});Put(view,0xF0,legacy);Put(legacy,0x178,box);Put(legacy,0x168,20);
-    Put(legacy,0x194,1);Put(legacy,0x184,std::uint32_t{2});Put(legacy,0x180,4);
+    Put(legacy,0x170,shop);Put(legacy,0x194,1);Put(legacy,0x184,priceFlags);Put(legacy,0x180,4);
+    Put(paymentInfo[0],0x24,1);
     const auto legacyBalance=currency_display::amount.load();draw(controller,3,metadata);assert(currency_display::amount==legacyBalance);
     draw(controller,4,metadata);assert(currency_display::amount==legacyBalance-20 && drawCalls==1);
     const auto page=static_cast<std::size_t>(sysconf(_SC_PAGESIZE));
@@ -193,5 +216,5 @@ int main() {
     munmap(readonlyObject,page);readonlyObject=nullptr;
     Publish(false);payment(9,context,metadata);draw(controller,4,metadata);
     assert(paymentCalls==2 && drawCalls==2);
-    std::puts("Spin To Flex: verified hooks, partial retry, native ABI, local-only debit/reveal, unique rewards, owned clones, reopen, ten-result bound, malformed/readonly/allocation failures, access gating and native purchase passthrough only when off passed");
+    std::printf("Spin To Flex: price flags %u, selected CP payment, display-independent local debit/reveal, non-CP refusal, unique rewards, owned clones, native ABI, allocation failures and purchase passthrough only when off passed\n",priceFlags);
 }

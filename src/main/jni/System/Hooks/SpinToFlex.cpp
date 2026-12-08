@@ -66,7 +66,7 @@ struct Reward {
     int durable=0;
     long double weight=0;
 };
-struct Quote {Address box=0;int cost=-1,count=0;std::uint32_t currency=0;};
+struct Quote {Address box=0;int cost=-1,count=0,currency=0;};
 std::uint64_t randomState=static_cast<std::uint64_t>(
     std::chrono::steady_clock::now().time_since_epoch().count())|1;
 std::uint64_t Random() noexcept {
@@ -198,27 +198,37 @@ bool Virtual(Address controller,std::size_t slot,Address expected,const CodeChec
         !PhantomTrigger::NativeProfileDetail::ValidateEntrypoints(verifiedBase,&profile,1,failure)) return false;
     method=reinterpret_cast<Method>(metadata);return true;
 }
+bool PaymentCurrency(Address shop,int paymentIndex,int& currency) noexcept {
+    Address config=0,list=0;
+    if(!ObjectName(shop,"CodmShopItem") || !Read(shop,0x18,config) || !ObjectName(config,"ShopConfig") ||
+        !Read(config,0x208,list) || paymentIndex<1) return false;
+    managed_read::ListSnapshot<32> payments;
+    if(!payments.Capture(list) || static_cast<std::size_t>(paymentIndex)>payments.count) return false;
+    const auto info=payments.entries[static_cast<std::size_t>(paymentIndex-1)];
+    return ObjectName(info,"ShopPaymentInfo") && Read(info,0x24,currency);
+}
 bool QuoteFromContext(Address controller,Address context,Quote& quote) noexcept {
-    Address view=0,button=0,current=0;
+    Address view=0,button=0,current=0,shop=0;int paymentIndex=0;
     return Controller(controller) && ObjectName(context,"LuckyDrawPaymentContext") && Read(controller,0xA0,view) &&
         Read(view,0xF8,button) && Read(button,0x1D0,current) && current==context &&
         Read(context,0x28,quote.box) && Read(context,0x18,quote.cost) &&
-        Read(context,0x44,quote.count) && Read(context,0x34,quote.currency);
+        Read(context,0x44,quote.count) && Read(context,0x20,shop) && Read(context,0x30,paymentIndex) &&
+        PaymentCurrency(shop,paymentIndex,quote.currency);
 }
 bool LegacyQuote(Address controller,int index,Quote& quote) noexcept {
-    Address view=0,button=0;int paymentIndex=-1;
+    Address view=0,button=0,shop=0;int paymentIndex=-1;
     if(!Controller(controller) || !Read(controller,0xA0,view)) return false;
     Address v2=0,context=0;
     if(Read(view,0xF8,v2) && v2 && Read(v2,0x1D0,context) && context && QuoteFromContext(controller,context,quote)) return true;
     return Read(view,0xF0,button) && Read(button,0x180,paymentIndex) && index==paymentIndex &&
         Read(button,0x178,quote.box) && Read(button,0x168,quote.cost) &&
-        Read(button,0x194,quote.count) && Read(button,0x184,quote.currency);
+        Read(button,0x194,quote.count) && Read(button,0x170,shop) && PaymentCurrency(shop,paymentIndex,quote.currency);
 }
 void Simulate(Address controller,const Quote& quote) {
     if(transaction.test_and_set(std::memory_order_acquire)) return;
     struct Guard {~Guard() {transaction.clear(std::memory_order_release);}} guard;
     if(!available.load(std::memory_order_acquire) || !license::Allows(license::Capability::Features) ||
-        !currency_display::available.load(std::memory_order_acquire) || !currency_display::requested.load(std::memory_order_acquire) ||
+        !currency_display::requested.load(std::memory_order_acquire) ||
         quote.currency!=2 || quote.cost<0 || quote.box!=runtime.currentBox(nullptr,nullptr) || !Controller(controller)) return;
     Address got=0,animator=0;int gotCount=0,version=0,animationStatus=0;
     std::uint8_t skip=0,pending=0;
