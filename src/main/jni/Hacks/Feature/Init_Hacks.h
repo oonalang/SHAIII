@@ -171,7 +171,6 @@ struct sConfig {
 	float Line;
 	int Prid;
 	bool TargetLine;
-	float Hit;
 	bool Pred;
 	int Cross;
 	float Recc;
@@ -190,8 +189,6 @@ struct sConfig {
     
     struct sWeaponAim {
         bool Aimbot360;
-        bool LauncherTracking = false;
-        int LauncherTargets = 2;
         bool AimLock;
         bool AimAssist;
         bool Jump;
@@ -398,8 +395,8 @@ struct sConfig {
     sColorsESPOTHERS sColorsESPOTHERS{0};
     
     struct sExtraMenu {
-    bool NoCrouch=false, NoSprintFire=false, NoSlideFatigue=false, FastPickup=false;
-    float PickupRange=1.f, HitboxScale=1.f;
+    bool NoCrouch=false, NoSprintFire=false, FastPickup=false;
+    float PickupRange=1.f;
     bool Speedhack = false;
     float SpeedhackValue = 1.0f;
     bool StretchScreen = false;
@@ -444,7 +441,6 @@ struct sConfig {
         bool Small;
         bool Over;
         bool Flash;
-        bool Hit;
         bool Auto;
         bool Wallhack;
         bool Rpd;
@@ -462,7 +458,6 @@ struct sConfig {
         bool NoParachute;
         bool RedLight;
         bool GravityFall;
-        bool Hitbox;
         bool WallHack;
         bool DarkMode;
         bool SpectatorTag;

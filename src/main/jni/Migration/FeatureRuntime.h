@@ -1,10 +1,8 @@
 #pragma once
 #include "AccessBridge.h"
+#include "../Security/Access.h"
 #include "../System/NativeProfile.h"
 #include "../System/Hooks/Pickup.h"
-#include "../System/Hooks/SlideFatigue.h"
-#include "../System/Hooks/Hitbox.h"
-#include "../System/Hooks/LauncherTracking.h"
 #include "../System/Hooks/RecoveryTiming.h"
 #include "../BlueprintTierFilter.h"
 #include <atomic>
@@ -42,14 +40,9 @@ inline void Start(std::uintptr_t base) {
                     BlueprintEquipment::Install();
                 }
             }
-            slide_fatigue::Install(base, install);
             pickup::Install(base, install);
-            hitbox::Install(base, install);
-            const bool launcherReady = launcher_tracking::Install(base);
             const bool recoveryReady = recovery_timing::Install(base);
-            if (utilitiesReady.load() && slide_fatigue::available.load() &&
-                pickup::available.load() && hitbox::available.load() && !hitbox::NeedsProbe() &&
-                (!launcher_tracking::Read().enabled || launcherReady) &&
+            if (utilitiesReady.load() && pickup::available.load() &&
                 (!recovery_timing::Requested() || recoveryReady)) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         }
@@ -64,15 +57,10 @@ inline void Tick(std::uintptr_t base, bool validSession) {
     validSession=validSession && license::Allows(license::Capability::Features);
     const bool previous = authorized.exchange(validSession);
     noSprintRequested = Config.ExtraMenu.NoSprintFire;
-    slide_fatigue::Publish(Config.ExtraMenu.NoSlideFatigue);
     pickup::Publish(Config.ExtraMenu.FastPickup, Config.ExtraMenu.PickupRange);
-    hitbox::Publish(Config.ExtraMenu.Hit, Config.ExtraMenu.HitboxScale);
-    launcher_tracking::Publish(Config.Aim.LauncherTracking, Config.Aim.size,
-        static_cast<launcher_tracking::Targets>(Config.Aim.LauncherTargets + 1));
     recovery_timing::Publish(validSession && Config.ExtraMenu.Revive, validSession && Config.ExtraMenu.Medicine,
         validSession && Config.ExtraMenu.FastArmorPlate);
     if (validSession && (!attempted || !previous)) {attempted = true; Start(base);}
-    if (validSession && Config.Aim.LauncherTracking && !launcher_tracking::available.load()) Start(base);
     if (validSession && recovery_timing::Requested() && !recovery_timing::available.load()) Start(base);
 #ifndef STUDIO_STANDALONE_PREVIEW
     static bool patched = false;

@@ -30,14 +30,12 @@ int main() {
     assert(migration::SprintDelay(&player,&metadata)==.375f && calls==2);
     migration::noSprintRequested=true;
     assert(migration::SprintDelay(nullptr,&metadata)==.375f && seenInstance==nullptr);
-    Config.ExtraMenu.NoSprintFire=true;Config.ExtraMenu.NoSlideFatigue=true;
+    Config.ExtraMenu.NoSprintFire=true;
     Config.ExtraMenu.FastPickup=true;Config.ExtraMenu.PickupRange=2.4f;
-    Config.ExtraMenu.Hit=true;Config.ExtraMenu.HitboxScale=3.2f;
     Config.ExtraMenu.Revive=Config.ExtraMenu.Medicine=Config.ExtraMenu.FastArmorPlate=true;
     migration::Tick(0,true);
-    assert(migration::noSprintRequested && slide_fatigue::enabled);
+    assert(migration::noSprintRequested);
     assert(pickup::Read().fast && std::fabs(pickup::Read().range-2.4f)<.001f);
-    assert(hitbox::Read().enabled && std::fabs(hitbox::Read().scale-3.2f)<.001f);
     assert(recovery_timing::Read().revive && recovery_timing::Read().medicine && recovery_timing::Read().armor);
     license_test::allowed=false;migration::Tick(0,false);
     assert(!recovery_timing::Requested());

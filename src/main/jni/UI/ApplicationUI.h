@@ -91,9 +91,6 @@ static void Movement() {
         ControlCard("Movement", [] {
             Toggle("No Crouch", &Config.ExtraMenu.NoCrouch);
             Toggle("No Sprint Fire Delay", &Config.ExtraMenu.NoSprintFire);
-            ImGui::BeginDisabled(!slide_fatigue::available.load());
-            Toggle("No Slide Fatigue", &Config.ExtraMenu.NoSlideFatigue);
-            ImGui::EndDisabled();
             if (Toggle("Long slide", &SlideTackle)) SlideShow = SlideTackle;
             if (SlideShow) Slider("Slide range", &SlideRange, 0, 30);
             if (Toggle("High jump", &isJumpAdjustmentEnabled) && !isJumpAdjustmentEnabled) jumpHeightMultiplier = 1;
@@ -148,11 +145,6 @@ static void AimControls() {
         ControlCard("Additional controls", [] {
             Toggle("Aimbot 360", &Config.Aim.Aimbot360);
             Toggle("Bullet track", &Config.Aim.AimSilent);
-            Toggle("Auto Track", &Config.Aim.LauncherTracking);
-            if (Config.Aim.LauncherTracking) {
-                static const char* launcherTargets[]{"Players", "Vehicles", "Players and vehicles"};
-                Choice("Auto Track targets", Config.Aim.LauncherTargets, launcherTargets, 3);
-            }
             Toggle("Fast revival", &Config.ExtraMenu.Revive);
             Toggle("Fast medicine", &Config.ExtraMenu.Medicine);
             Toggle("Fast armor plate", &Config.ExtraMenu.FastArmorPlate);
@@ -187,10 +179,6 @@ static void MemoryControls() {
             Toggle("Quick firing", &Config.ExtraMenu.Auto);
         });
     }, [] {
-        ControlCard("Hitbox", [] {
-            Toggle("Adjustable Hitbox", &Config.ExtraMenu.Hit);
-            if (Config.ExtraMenu.Hit) Slider("Hitbox Size", &Config.ExtraMenu.HitboxScale, 1.f, 5.f, "%.2fx");
-        });
         ControlCard("Movement and items", [] {
             Toggle("Jet boost + slide", &Config.ExtraMenu.JetS);
             Toggle("Long execute", &isExecute);

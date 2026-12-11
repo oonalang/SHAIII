@@ -15,15 +15,13 @@ The preview uses a checkerboard to make background blur visible. It renders the 
 | Crosshair | Aim | Independent enable control with configurable shape, size, color, outline and offsets |
 | No sprint-to-fire delay | Movement | Authorized sprint-delay hook with original-call and metadata passthrough |
 | No crouch | Movement | Toggleable native patch, restored on disable or invalid session |
-| No slide fatigue | Movement | Local-player fatigue reset with original cooldown and metadata preserved |
 | Pickup range | Movement | Adjustable 1–3× scan range; original values restored after each call |
-| Adjustable hitbox | Memory | Adjustable 1–5× native capsule, sphere and box traces; original hits retain priority |
 | Fast pickup | Movement | Faster pickup scan timing through the migrated pickup hook |
 | Equippable blueprints with tiers | Settings | Native equip / selection / equipped-state hooks; All, Mythic, Legendary, Epic and Common filters |
 
-`Migration/FeatureRuntime.h` installs and publishes the migrated controls. `Security/LicenseRuntime.cpp` verifies and renews the SHAI panel’s signed sessions; migrated feature hooks check its capabilities. Blueprint equipment uses `OblivionSkinHax::DatabaseSnapshot()` and `SelectSkin()` so its existing skin pipeline stays in use. The overlapping legacy hitbox hook is removed from installation.
+`Migration/FeatureRuntime.h` installs and publishes the migrated controls. `Security/LicenseRuntime.cpp` verifies and renews the SHAI panel’s signed sessions; migrated feature hooks check its capabilities. Blueprint equipment uses `OblivionSkinHax::DatabaseSnapshot()` and `SelectSkin()` so its existing skin pipeline stays in use.
 
-The imported native profiles target the NPC 1.6.59 ARM64 game build. Startup checks the supported binary and entrypoints before installing the migrated hooks. Pickup and fatigue controls remain disabled while their native hooks are unavailable.
+The imported native profiles target the NPC 1.6.59 ARM64 game build. Startup checks the supported binary and entrypoints before installing the migrated hooks. Pickup controls remain disabled while their native hooks are unavailable.
 
 ## Panel connection
 
@@ -77,7 +75,6 @@ Both native targets were compiled successfully with NDK r22. A complete APK and 
 
 ```sh
 tests/run-native-tests.sh
-tests/run-slide-fatigue-tests.sh
 tests/run-migrated-feature-tests.sh
 tests/run-esp-stability-tests.sh
 tests/run-ui-assets-tests.sh
@@ -87,7 +84,7 @@ python3 tests/ui_assets_panel_test.py --php /path/to/php
 
 The panel suite includes signed PHP/C++ round trips, renewal and replay rejection, revocation, device-seat limits, concurrent login, response parsing and authorization expiry. `tests/run-panel-tests.sh --live-invalid-key` additionally checks the deployed HTTPS transport with a deliberately invalid random key.
 
-These suites cover shared native profile rejection and crosshair appearance; pickup / fatigue restoration; hitbox geometry, ownership and callback passthrough; tier filtering and the SkinHax equipment adapter; authorization expiry and sprint metadata; media manifests and loop timing; and PHP authentication, CSRF, atomic saves and preservation of existing license data. Feature and media host tests use AddressSanitizer / UndefinedBehaviorSanitizer. Native game methods in the callback tests are fixtures, so passing them does not establish live gameplay behavior.
+These suites cover shared native profile rejection and crosshair appearance; pickup restoration; tier filtering and the SkinHax equipment adapter; authorization expiry and sprint metadata; media manifests and loop timing; and PHP authentication, CSRF, atomic saves and preservation of existing license data. Feature and media host tests use AddressSanitizer / UndefinedBehaviorSanitizer. Native game methods in the callback tests are fixtures, so passing them does not establish live gameplay behavior.
 
 ESP checks exercise health layout, Unicode string lifetime, bounded player snapshots, inaccessible memory, crowded-scene vertex limits and match transitions under AddressSanitizer / UndefinedBehaviorSanitizer. See [ESP stability notes](docs/ESP_STABILITY.md) for the fixes and device retest steps.
 

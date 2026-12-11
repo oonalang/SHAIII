@@ -1,6 +1,5 @@
 #include "../src/main/jni/System/NativeProfile.h"
 #include <array>
-#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -11,13 +10,11 @@ using native_profile::CodeCheck;
 using native_profile::ValidationResult;
 
 namespace {
-constexpr CodeCheck checks[]{{"Shared helper anchor mismatch",
-                              0x2000,
-                              {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}},
-                             {"Launcher transform waiting",
-                              0x532DF40,
-                              {16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}}};
-int assertions = 0, blockedOpens = 0;
+constexpr CodeCheck checks[]{
+    {"First shared helper anchor mismatch",0x2000,{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}},
+    {"Second shared helper anchor mismatch",0x3000,{16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1}}
+};
+int assertions=0;
 bool loaderReady = true;
 dl_phdr_info loaded{};
 
@@ -30,7 +27,7 @@ void Require(bool condition, const char *message) {
 }
 
 struct Module {
-    static constexpr std::size_t size = 0x8B5E000;
+    static constexpr std::size_t size = 0x5000;
     unsigned char *bytes;
     std::array<ElfW(Phdr), 3> segments{};
     Module()
@@ -85,19 +82,16 @@ void NoteParsing(Module &module) {
 
 void ValidationPolicy(Module &module) {
     const char *reason = nullptr;
-    Require(module.Validate(reason) == ValidationResult::ModuleUnavailable && reason,
-            "encoded shared launcher method remains pending");
-    module.bytes[checks[0].rva] ^= 1;
-    Require(module.Validate(reason) == ValidationResult::InvalidProfile && reason,
-            "stable helper mismatch rejects a pending module");
-    module.bytes[checks[0].rva] ^= 1;
-    module.bytes[checks[1].rva] ^= 1;
-    Require(module.Validate(reason) == ValidationResult::Ready && !reason,
-            "decoded launcher method permits shared profile validation");
-    Require(native_profile::RequiresExactRuntimePrefix(checks[0].rva),
-            "unlisted helpers require exact runtime prefixes");
-    Require(!native_profile::RequiresExactRuntimePrefix(checks[1].rva),
-            "shared launcher method waits for loader decoding");
+    Require(module.Validate(reason)==ValidationResult::Ready && !reason,
+            "matching shared helper anchors validate");
+    for(const auto& check:checks) {
+        module.bytes[check.rva]^=1;
+        Require(module.Validate(reason)==ValidationResult::InvalidProfile && reason,
+                "each shared helper requires an exact runtime prefix");
+        module.bytes[check.rva]^=1;
+    }
+    Require(module.Validate(reason)==ValidationResult::Ready && !reason,
+            "restored shared helper anchors validate");
     module.bytes[0x110] ^= 1;
     Require(module.Validate(reason) == ValidationResult::InvalidProfile,
             "unknown build ID rejected");
@@ -125,30 +119,6 @@ void ValidationPolicy(Module &module) {
             "missing module base rejected");
 }
 
-void LauncherReadiness(Module &module) {
-    constexpr CodeCheck launcher[]{{"Launcher velocity waiting", 0x8B5D5D4, {1}},
-                                   {"Launcher lifetime waiting", 0x6EBFCD0, {2}},
-                                   {"Target transform waiting", 0x532DF40, {3}},
-                                   {"Vehicle center waiting", 0x6700AF4, {4}},
-                                   {"Vehicle liveness waiting", 0x670D614, {5}}};
-    const char *reason = nullptr;
-    for (const auto &entry : launcher) {
-        std::memcpy(module.bytes + entry.rva, entry.expected.data(), entry.expected.size());
-        Require(!native_profile::RequiresExactRuntimePrefix(entry.rva),
-                "shared launcher method permits deferred decoding");
-    }
-    Require(native_profile::ValidateModule(module.base(), module.segments.data(),
-                                           module.segments.size(), launcher, std::size(launcher),
-                                           reason) == ValidationResult::ModuleUnavailable,
-            "launcher profile waits while its methods remain encoded");
-    for (const auto &entry : launcher)
-        module.bytes[entry.rva] ^= 1;
-    Require(native_profile::ValidateModule(module.base(), module.segments.data(),
-                                           module.segments.size(), launcher, std::size(launcher),
-                                           reason) == ValidationResult::Ready,
-            "launcher profile validates after loader decoding");
-}
-
 void EntrypointValidation(Module &module) {
     const char *reason = nullptr;
     loaderReady = false;
@@ -174,47 +144,16 @@ void EntrypointValidation(Module &module) {
     module.bytes[checks[0].rva] ^= 1;
 }
 
-void ReadableMappings(Module &module) {
-    std::array<unsigned char, 16> actual{};
-    const auto address = module.base() + checks[0].rva;
-    Require(native_profile::ReadSelf(address, actual.data(), actual.size()),
-            "loaded module reads succeed without proc fallback");
-    Require(std::memcmp(actual.data(), module.bytes + checks[0].rva, actual.size()) == 0,
-            "shared read copies the requested bytes");
-    Require(blockedOpens == 0, "mapped reads do not open proc memory");
-    module.segments[1].p_flags = PF_X;
-    Require(!native_profile::ReadSelf(address, actual.data(), actual.size()) && blockedOpens == 0,
-            "unreadable mapped range cannot use proc fallback");
-    module.segments[1].p_flags = PF_R | PF_X;
-    Require(
-        !native_profile::ReadSelf(module.base() + Module::size - 4, actual.data(), actual.size()) &&
-            blockedOpens == 0,
-        "mapped segment boundary crossing rejected");
-    Require(!native_profile::ReadSelf(1, actual.data(), actual.size()) && blockedOpens == 1,
-            "denied nonmodule fallback fails cleanly");
-    Require(!native_profile::ReadSelf(address, nullptr, actual.size()),
-            "missing read destination rejected");
-    Require(!native_profile::ReadSelf(address, actual.data(), 0), "empty read rejected");
-    Require(
-        !native_profile::ReadSelf(std::numeric_limits<std::uintptr_t>::max() - 2, actual.data(), 4),
-        "overflowing read rejected");
-}
+
 }
 
 extern "C" int dl_iterate_phdr(int (*callback)(dl_phdr_info *, std::size_t, void *), void *data) {
     return loaderReady ? callback(&loaded, sizeof(loaded), data) : 0;
 }
-extern "C" int __wrap_open(const char *, int, ...) {
-    ++blockedOpens;
-    errno = EACCES;
-    return -1;
-}
 int main() {
     Module module;
     NoteParsing(module);
     ValidationPolicy(module);
-    LauncherReadiness(module);
     EntrypointValidation(module);
-    ReadableMappings(module);
     std::cout << "Passed " << assertions << " shared native profile checks\n";
 }

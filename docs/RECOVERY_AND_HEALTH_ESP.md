@@ -34,8 +34,6 @@ Health now draws vertically on the left side of the target's projected box, fill
 
 HP still comes from the validated attackable-info health fields. BR vest data comes from `PlayerInfo.m_VestValue` at `0x608` and `m_VestMaxValue` at `0x60C`. Extra health and kinetic-skill fields are not substituted for vest health. Invalid armor data suppresses the armor bar while leaving valid HP visible. MP does not read these armor fields.
 
-The Auto Track status line beneath its target dropdown has been removed. Internal readiness checks remain active.
-
 ## Verification
 
 `tests/run-migrated-feature-tests.sh` includes the recovery callbacks and verifies independent settings, local ownership, metadata, duration units, phase totals, unrelated-item exclusion, disabled and expired access, invalid durations, profile rejection and partial-hook retries. Its game callbacks are fixtures.

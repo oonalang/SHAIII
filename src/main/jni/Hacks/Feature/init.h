@@ -313,7 +313,6 @@ struct sConfig {
         bool Small;
         bool Over;
         bool Flash;
-        bool Hit;
         bool Auto;
         bool Wallhack;
         bool Rpd;
@@ -331,7 +330,6 @@ struct sConfig {
         bool NoParachute;
         bool RedLight;
         bool GravityFall;
-        bool Hitbox;
         bool WallHack;
         bool DarkMode;
         bool SpectatorTag;

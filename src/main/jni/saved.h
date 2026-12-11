@@ -38,7 +38,7 @@ struct ConfigData {
     bool Rpd;
     bool Range;
     bool AutoSnipe;
-    bool Hit;
+    unsigned char reservedMemorySetting; // Preserve the existing binary settings layout.
     bool Auto;
     bool Fire;
 	bool magnet;
@@ -109,7 +109,7 @@ bool Fpss;                    // Possibly for showing FPS counter
 };
 
 void saveAllConfig() {
-    ConfigData config;
+    ConfigData config{};
     
     // Tab 1
     config.Esp = Config.ESPMenu.Esp;
@@ -141,7 +141,6 @@ void saveAllConfig() {
     config.Rpd = Config.ExtraMenu.Rpd;
     config.Range = Config.ExtraMenu.Range;
     config.AutoSnipe = Config.ExtraMenu.AutoSnipe;
-    config.Hit = Config.ExtraMenu.Hit;
     config.Auto = Config.ExtraMenu.Auto;
     config.Fire = Config.ExtraMenu.Fire;
 
@@ -209,10 +208,10 @@ void saveAllConfig() {
 }
 
 bool loadAllConfig() {
-    ConfigData config;
+    ConfigData config{};
     std::ifstream file("/storage/emulated/0/Download/wc_config.dat", std::ios::binary);
     if (file.is_open()) {
-        file.read(reinterpret_cast<char*>(&config), sizeof(ConfigData));
+        if (!file.read(reinterpret_cast<char*>(&config), sizeof(ConfigData))) return false;
         file.close();
 
         // Tab 1
@@ -246,7 +245,6 @@ bool loadAllConfig() {
         Config.ExtraMenu.Rpd = config.Rpd;
         Config.ExtraMenu.Range = config.Range;
         Config.ExtraMenu.AutoSnipe = config.AutoSnipe;
-        Config.ExtraMenu.Hit = config.Hit;
         Config.ExtraMenu.Auto = config.Auto;
         Config.ExtraMenu.Fire = config.Fire;
 

@@ -18,6 +18,6 @@ run_test() {
 
 run_test 'Crosshair appearance' "$project_dir/tests/crosshair_style_test.cpp"
 run_test 'Shared native profile' \
-    -D__ANDROID__ -D__aarch64__ -Wl,--wrap=open \
+    -D__ANDROID__ -D__aarch64__ \
     "$project_dir/tests/native_profile_tests.cpp" \
     "$project_dir/src/main/jni/System/NativeProfile.cpp"

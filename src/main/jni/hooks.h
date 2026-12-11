@@ -249,16 +249,6 @@ void OnFlashBangExplode(void *instance, int weaponItemID, float whiteTime, float
     return orig_OnFlashBangExplode(instance, weaponItemID, whiteTime, whiteAlphaTime, initIntensity);
 }
 
-bool ( *orig_SingleLineCheckPhysics)(void *instance, int hitType, void *hitTarget, void *hitCollider, Vector3 startPos, Vector3 dir, void *impactInfo);
-bool SingleLineCheckPhysics(void *instance, int hitType, void *hitTarget, void *hitCollider, Vector3 startPos, Vector3 dir, void *impactInfo) {
-    if (instance != NULL) {
-        if (Config.ExtraMenu.Hit) {
-            return true;
-        }
-    }
-    return orig_SingleLineCheckPhysics(instance, hitType, hitTarget, hitCollider, startPos, dir, impactInfo);
-}
-
 float (*orig_GetFastAmmoInterval)(void *instance, float fireInterval);
 float GetFastAmmoInterval(void *instance, float fireInterval) {
     if (instance != NULL) {

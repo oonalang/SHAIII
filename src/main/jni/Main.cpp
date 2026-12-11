@@ -1479,8 +1479,6 @@ static bool HIDEESP = false;
 static float speed_min = 0.5f;
     static float speed_max = 3.0f;
 #include "Hacks/Feature/SkinHaxSystem.h"
-#include "System/Hooks/LauncherTracking.h"
-#include "System/Hooks/LauncherQueries.h"
 
 #include "BlueprintEquipment.h"
 #include "Migration/FeatureRuntime.h"
@@ -1504,7 +1502,7 @@ EGLBoolean hook_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
 
     memset(&Config, 0, sizeof(sConfig));
     Config.ExtraMenu.StretchAspect = 2.0f;
-    Config.ExtraMenu.PickupRange = Config.ExtraMenu.HitboxScale = 1.f;
+    Config.ExtraMenu.PickupRange = 1.f;
 
     Config.sColorsESPPLAYER.LinePLAYER = CREATE_COLOR(255, 0, 0, 255);
     Config.sColorsESPPLAYER.BoxPLAYER = CREATE_COLOR(255, 0, 0, 255);
@@ -1607,13 +1605,6 @@ void Init_Thread1()
 
 }
 
-static launcher_tracking::AutoTrackContext ReadAutoTrackContext() {
-    const auto match = reinterpret_cast<uintptr_t(*)()>(Class_Gameplay__get_MatchGame)();
-    const auto options = launcher_tracking::Read();
-    return {m_unity, match, launcher_tracking::NativeAutoTrackPawn(m_unity),
-        options.fov, options.targets, license::BootMillis()};
-}
-
 void Init_Thread()
 {
     while (!m_unity)
@@ -1625,21 +1616,6 @@ void Init_Thread()
 
     
     OblivionSkinHax::InstallCaptureOnly();
-    launcher_tracking::Configure({
-        []() -> uintptr_t { return launcher_tracking::NativeAutoTrackPawn(m_unity); },
-        []() -> uintptr_t {
-            return launcher_tracking::NativeAutoTrackTarget(ReadAutoTrackContext());
-        },
-        [](uintptr_t target) -> bool {
-            const auto context = ReadAutoTrackContext();
-            return launcher_tracking::NativeLauncherTargetEligible(context.base, context.match, context.pawn,
-                target, context.fov, context.targets);
-        },
-        [](uintptr_t target, launcher_tracking::Point3& point) -> bool {
-            const auto match = reinterpret_cast<uintptr_t(*)()>(Class_Gameplay__get_MatchGame)();
-            return launcher_tracking::NativeLauncherTargetPoint(m_unity, match, target, point);
-        }
-    });
     InstallMythicAttachmentRuntimeFresh(m_unity);
 
 
