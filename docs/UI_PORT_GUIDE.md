@@ -65,7 +65,7 @@ The frame starts at 704 × 440 logical units, with a 44-unit side rail and a 34-
 
 The seven rail routes are Home, Visuals, Movement, Aim, Memory, Skins, and Settings. The header shows the current page title. Settings links to About and Build. This leaves one consistent navigation route for the main pages.
 
-`ControlColumns` gives each side its own stack of cards. For example, Movement groups movement controls on the left and Pickup and Travel on the right. Aim groups its mode and crosshair controls together. Settings puts Blueprint tiers in one card and Workspace, Performance, and Rendering in their own cards. When the available content width represents fewer than 490 logical units at the current scale, the layout draws both stacks in one column.
+`ControlColumns` gives each side its own stack of cards. For example, Movement groups movement controls on the left and Pickup and Travel on the right. Aim groups its independent crosshair and aiming controls together. Settings puts Blueprint tiers in one card and Workspace, Performance, and Rendering in their own cards. When the available content width represents fewer than 490 logical units at the current scale, the layout draws both stacks in one column.
 
 A card measures its content with an ImGui table. Its draw-list channels let the rounded surface and border render behind the widgets after the final bounds are known. The card uses a dark translucent fill to keep labels legible over the blurred panel. This also lets a card grow when a toggle reveals a slider without calculating a second fixed height.
 

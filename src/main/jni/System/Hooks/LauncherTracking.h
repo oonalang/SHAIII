@@ -1,6 +1,5 @@
 #pragma once
-#include "../../Trigger/TriggerRuntime.h"
-#include "../../Trigger/TargetFov.h"
+#include "LauncherTargets.h"
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -8,8 +7,8 @@
 
 namespace launcher_tracking {
 using Address = std::uintptr_t;
-using Point = PhantomTrigger::Point3;
-using Targets = PhantomTrigger::TrackingTargets;
+using Point = Point3;
+using Targets = TrackingTargets;
 struct Options { bool enabled; float fov; Targets targets; };
 enum class Status { Waiting, Ready, Unsupported, HookFailed };
 struct Queries {

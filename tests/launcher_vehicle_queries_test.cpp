@@ -1,4 +1,4 @@
-#include "../src/main/jni/Trigger/NativeQueries.h"
+#include "../src/main/jni/System/Hooks/LauncherQueries.h"
 #include <array>
 #include <cassert>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <sys/mman.h>
 
 using Address = std::uintptr_t;
-using Point = PhantomTrigger::Point3;
+using Point = launcher_tracking::Point3;
 template<std::size_t Size> using Block = std::array<unsigned char, Size>;
 template<class T, std::size_t Size> static void Put(Block<Size>& block, std::size_t offset, T value) {
     assert(offset + sizeof(value) <= block.size());
@@ -76,7 +76,7 @@ static bool VehicleAlive(void* object, const void*) {
 }
 
 int main() {
-    using namespace PhantomTrigger;
+    using namespace launcher_tracking;
     Library library;
     library.Bind(0x52D5CDC, Camera);
     library.Bind(0x52D5AC8, Viewport);

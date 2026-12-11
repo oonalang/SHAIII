@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace TriggerDotStyle {
+namespace crosshair {
 enum class Shape { Dot, Cross, Circle, CircleCross, TShape };
 
 struct Appearance {
@@ -19,6 +19,7 @@ struct Appearance {
 };
 
 inline Appearance appearance{};
+inline bool enabled = false;
 
 inline float ClampFinite(float value, float lower, float upper, float fallback) noexcept {
     if (!std::isfinite(value)) return fallback;

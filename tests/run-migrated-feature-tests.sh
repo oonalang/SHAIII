@@ -28,14 +28,14 @@ compile "$project_dir/tests/launcher_tracking_test.cpp" \
 run
 printf '%s\n' 'Launcher acquisition, flight guidance and native fallback passed'
 compile -ffunction-sections -fdata-sections -Wl,--gc-sections \
-    "$project_dir/tests/launcher_vehicle_queries_test.cpp" "$project_dir/src/main/jni/Trigger/NativeQueries.cpp"
+    "$project_dir/tests/launcher_vehicle_queries_test.cpp" "$project_dir/src/main/jni/System/Hooks/LauncherQueries.cpp"
 run
 printf '%s\n' 'Vehicle selection, target modes and FOV limits passed'
 compile "$project_dir/tests/hitbox_test.cpp"
 run
 compile -D__ANDROID__ -D__aarch64__ "$project_dir/tests/hitbox_profile_test.cpp" \
-    "$project_dir/src/main/jni/System/Hooks/Hitbox.cpp" "$project_dir/src/main/jni/Trigger/NativeProfile.cpp" "$project_dir/tests/license_gate_stub.cpp"
+    "$project_dir/src/main/jni/System/Hooks/Hitbox.cpp" "$project_dir/src/main/jni/System/NativeProfile.cpp" "$project_dir/tests/license_gate_stub.cpp"
 for mode in '' --build --anchor --partial --sphere-anchor --sphere-partial --obb-anchor; do run $mode; done
 compile -D__ANDROID__ -D__aarch64__ "$project_dir/tests/hitbox_native_test.cpp" \
-    "$project_dir/src/main/jni/Trigger/NativeProfile.cpp" "$project_dir/tests/license_gate_stub.cpp"
+    "$project_dir/src/main/jni/System/NativeProfile.cpp" "$project_dir/tests/license_gate_stub.cpp"
 run

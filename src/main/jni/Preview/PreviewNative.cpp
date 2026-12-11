@@ -7,7 +7,7 @@
 #include "imgui_impl_opengl3.h"
 #include "PreviewState.h"
 #include "UI/ApplicationUI.h"
-#include "Trigger/TriggerOverlay.h"
+#include "UI/Crosshair.h"
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -85,7 +85,7 @@ Java_com_android_support_ImGuiView_nativeFrame(JNIEnv*, jclass, jint width, jint
     glClearColor(.065f, .08f, .09f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT);
     clay::Capture(width,height,StudioUI::ContentVisible);
-    PhantomTrigger::DrawCrosshair(ImGui::GetBackgroundDrawList(), width, height);
+    crosshair::Draw(ImGui::GetBackgroundDrawList(), width, height);
     StudioUI::Draw(); // The very same menu, fonts, custom drawing and widgets as Main.cpp.
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

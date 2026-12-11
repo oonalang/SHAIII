@@ -1480,11 +1480,11 @@ static float speed_min = 0.5f;
     static float speed_max = 3.0f;
 #include "Hacks/Feature/SkinHaxSystem.h"
 #include "System/Hooks/LauncherTracking.h"
-#include "Trigger/NativeQueries.h"
+#include "System/Hooks/LauncherQueries.h"
 
 #include "BlueprintEquipment.h"
 #include "Migration/FeatureRuntime.h"
-#include "Trigger/TriggerOverlay.h"
+#include "UI/Crosshair.h"
 #include "UI/ApplicationUI.h"
 
 EGLBoolean (*old_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface);
@@ -1575,7 +1575,7 @@ StretchScreen::Apply(screenWidth, screenHeight);
 ImDrawList* draw = ImGui::GetBackgroundDrawList();
 DrawESP(draw, screenWidth, screenHeight, get_density());
 if(license::Allows(license::Capability::Features))
-    PhantomTrigger::DrawCrosshair(draw,screenWidth,screenHeight);
+    crosshair::Draw(draw,screenWidth,screenHeight);
 AimBot_Func();
 StudioUI::Draw();
 migration::Tick(m_unity,license::Allows(license::Capability::Features));
@@ -1607,10 +1607,10 @@ void Init_Thread1()
 
 }
 
-static PhantomTrigger::AutoTrackContext ReadAutoTrackContext() {
+static launcher_tracking::AutoTrackContext ReadAutoTrackContext() {
     const auto match = reinterpret_cast<uintptr_t(*)()>(Class_Gameplay__get_MatchGame)();
     const auto options = launcher_tracking::Read();
-    return {m_unity, match, PhantomTrigger::NativeAutoTrackPawn(m_unity),
+    return {m_unity, match, launcher_tracking::NativeAutoTrackPawn(m_unity),
         options.fov, options.targets, license::BootMillis()};
 }
 
@@ -1626,18 +1626,18 @@ void Init_Thread()
     
     OblivionSkinHax::InstallCaptureOnly();
     launcher_tracking::Configure({
-        []() -> uintptr_t { return PhantomTrigger::NativeAutoTrackPawn(m_unity); },
+        []() -> uintptr_t { return launcher_tracking::NativeAutoTrackPawn(m_unity); },
         []() -> uintptr_t {
-            return PhantomTrigger::NativeAutoTrackTarget(ReadAutoTrackContext());
+            return launcher_tracking::NativeAutoTrackTarget(ReadAutoTrackContext());
         },
         [](uintptr_t target) -> bool {
             const auto context = ReadAutoTrackContext();
-            return PhantomTrigger::NativeLauncherTargetEligible(context.base, context.match, context.pawn,
+            return launcher_tracking::NativeLauncherTargetEligible(context.base, context.match, context.pawn,
                 target, context.fov, context.targets);
         },
-        [](uintptr_t target, PhantomTrigger::Point3& point) -> bool {
+        [](uintptr_t target, launcher_tracking::Point3& point) -> bool {
             const auto match = reinterpret_cast<uintptr_t(*)()>(Class_Gameplay__get_MatchGame)();
-            return PhantomTrigger::NativeLauncherTargetPoint(m_unity, match, target, point);
+            return launcher_tracking::NativeLauncherTargetPoint(m_unity, match, target, point);
         }
     });
     InstallMythicAttachmentRuntimeFresh(m_unity);

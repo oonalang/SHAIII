@@ -1,13 +1,13 @@
 #include "NativeProfile.h"
-#include "NativeDriver.h"
 #include <array>
-#include <atomic>
 #include <cstring>
 #include <limits>
 #include <link.h>
+#include <fcntl.h>
+#include <unistd.h>
 
-namespace PhantomTrigger {
-bool NativeProfileDetail::MatchesBuildIdNote(const unsigned char* data,
+namespace native_profile {
+bool MatchesBuildIdNote(const unsigned char* data,
                                             std::size_t size) noexcept {
     constexpr unsigned char expected[]{0x05,0x6d,0x63,0x90,0xcc,0x71,0x28,0x65};
     if (!data) return false;
@@ -34,16 +34,6 @@ bool NativeProfileDetail::MatchesBuildIdNote(const unsigned char* data,
 namespace {
 const char* PendingDecodeReason(std::uintptr_t rva) noexcept {
     switch (rva) {
-        case 0x530005C: return "Waiting for decoded Screen.get_width (0x530005C)";
-        case 0x53000C0: return "Waiting for decoded Screen.get_height (0x53000C0)";
-        case 0x531EA00: return "Waiting for decoded Physics.RaycastNonAlloc (0x531EA00)";
-        case 0x54AFFE4: return "Waiting for decoded Weapon.CanFire (0x54AFFE4)";
-        case 0x5E5FA20: return "Waiting for decoded BaseGame.IsInSmoke (0x5E5FA20)";
-        case 0x5E5FBE8: return "Waiting for decoded BaseGame.IsSmokeInMiddle (0x5E5FBE8)";
-        case 0x5E5FDB4: return "Waiting for decoded smoke cluster query (0x5E5FDB4)";
-        case 0x66F0820: return "Waiting for decoded raycast scratch getter (0x66F0820)";
-        case 0x66FE6B4: return "Waiting for decoded detailed target trace (0x66FE6B4)";
-        case 0x78AF19C: return "Waiting for decoded collider target lookup (0x78AF19C)";
         case 0x8B5D5D4: return "Waiting for decoded RPG projectile velocity (0x8B5D5D4)";
         case 0x6EBFCD0: return "Waiting for decoded RPG projectile destruction (0x6EBFCD0)";
         case 0x532DF40: return "Waiting for decoded Transform.get_position (0x532DF40)";
@@ -55,19 +45,11 @@ const char* PendingDecodeReason(std::uintptr_t rva) noexcept {
 }
 }
 
-bool NativeProfileDetail::RequiresExactRuntimePrefix(std::uintptr_t rva) noexcept {
+bool RequiresExactRuntimePrefix(std::uintptr_t rva) noexcept {
     return PendingDecodeReason(rva) == nullptr;
 }
 
 namespace {
-using NativeProfileDetail::CodeCheck;
-using NativeProfileDetail::ValidationResult;
-#include "NativeProfileChecks.inc"
-
-struct AddressRange { std::uintptr_t begin, end; };
-std::array<AddressRange, 32> verifiedRanges{};
-std::atomic<std::size_t> verifiedRangeCount{0};
-
 bool Range(const ElfW(Phdr)* segments, std::size_t count, std::uintptr_t rva,
            std::size_t size, unsigned permissions) noexcept {
     if (!segments) return false;
@@ -81,88 +63,26 @@ bool Range(const ElfW(Phdr)* segments, std::size_t count, std::uintptr_t rva,
 }
 
 #if defined(__ANDROID__) && defined(__aarch64__) && !defined(STUDIO_STANDALONE_PREVIEW)
-bool CacheRanges(std::uintptr_t base, const ElfW(Phdr)* segments,
-                 std::size_t count) noexcept {
-    std::array<AddressRange, 32> ranges{};
-    std::size_t found = 0;
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto& segment = segments[i];
-        if (segment.p_type != PT_LOAD || segment.p_memsz == 0 ||
-            (segment.p_flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
-        if (found == ranges.size() ||
-            segment.p_vaddr > std::numeric_limits<std::uintptr_t>::max() - base ||
-            segment.p_memsz > std::numeric_limits<std::uintptr_t>::max() - base - segment.p_vaddr)
-            return false;
-        ranges[found++] = {base + segment.p_vaddr, base + segment.p_vaddr + segment.p_memsz};
-    }
-    if (found == 0) return false;
-    verifiedRanges = ranges;
-    verifiedRangeCount.store(found, std::memory_order_release);
-    return true;
-}
-
 struct Validation {
     std::uintptr_t base;
     const CodeCheck* requested;
     std::size_t count;
     ValidationResult result = ValidationResult::ModuleUnavailable;
     const char* failure = "Waiting for the game library loader";
-    bool cacheRanges = false;
 };
 int Validate(dl_phdr_info* info, std::size_t, void* argument) noexcept {
     auto& state = *static_cast<Validation*>(argument);
     if (!info || !info->dlpi_name || info->dlpi_addr != state.base) return 0;
     const auto slash = std::strrchr(info->dlpi_name, '/');
     if (std::strcmp(slash ? slash + 1 : info->dlpi_name, "libunity.so") != 0) return 0;
-    state.result = NativeProfileDetail::ValidateModule(state.base, info->dlpi_phdr,
+    state.result = ValidateModule(state.base, info->dlpi_phdr,
         info->dlpi_phnum, state.requested, state.count, state.failure);
-    if (state.result == ValidationResult::Ready && state.cacheRanges &&
-        !CacheRanges(state.base, info->dlpi_phdr, info->dlpi_phnum)) {
-        state.result = ValidationResult::InvalidProfile;
-        state.failure = "Invalid executable game segment ranges";
-    }
     return 1;
 }
 #endif
 }
 
-bool IsVerifiedExecutableAddress(std::uintptr_t address) noexcept {
-    if (!address || (address & 3u) != 0) return false;
-    const auto count = verifiedRangeCount.load(std::memory_order_acquire);
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto& range = verifiedRanges[i];
-        if (address >= range.begin && address < range.end && range.end - address >= 4)
-            return true;
-    }
-    return false;
-}
-
-bool ReadVerifiedExecutable(std::uintptr_t address, void* output, std::size_t size) noexcept {
-    if (!address || (address & 3u) != 0 || !output || size == 0 || size > 256) return false;
-    const auto count = verifiedRangeCount.load(std::memory_order_acquire);
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto& range = verifiedRanges[i];
-        if (address >= range.begin && address < range.end && size <= range.end - address) {
-            std::memcpy(output, reinterpret_cast<const void*>(address), size);
-            return true;
-        }
-    }
-    return false;
-}
-
-bool NativeGlassQueriesReady(std::uintptr_t base) noexcept {
-    if (!base) return false;
-    for (const auto& check : glassChecks) {
-        std::array<unsigned char, 16> actual{};
-        if (check.rva > std::numeric_limits<std::uintptr_t>::max() - base ||
-            !ReadVerifiedExecutable(base + check.rva, actual.data(), actual.size())) return false;
-        const bool exact = NativeProfileDetail::RequiresExactRuntimePrefix(check.rva);
-        if ((actual == check.expected) != exact) return false;
-    }
-    return true;
-}
-
-NativeProfileDetail::ValidationResult NativeProfileDetail::ValidateModule(
+ValidationResult ValidateModule(
         std::uintptr_t base, const ElfW(Phdr)* segments, std::size_t segmentCount,
         const CodeCheck* requested, std::size_t count, const char*& failure) noexcept {
     failure = "Invalid native profile inputs";
@@ -210,7 +130,7 @@ NativeProfileDetail::ValidationResult NativeProfileDetail::ValidateModule(
     return ValidationResult::Ready;
 }
 
-bool NativeProfileDetail::ValidateEntrypoints(std::uintptr_t base,
+bool ValidateEntrypoints(std::uintptr_t base,
         const CodeCheck* requested, std::size_t count, const char*& failure) noexcept {
     failure = "Native profile verification unavailable";
 #if defined(__ANDROID__) && defined(__aarch64__) && !defined(STUDIO_STANDALONE_PREVIEW)
@@ -225,30 +145,50 @@ bool NativeProfileDetail::ValidateEntrypoints(std::uintptr_t base,
 #endif
 }
 
-bool InitializeNativeTrigger(std::uintptr_t base) noexcept {
-#if defined(__ANDROID__) && defined(__aarch64__) && !defined(STUDIO_STANDALONE_PREVIEW)
-    static std::atomic<unsigned> initialization{0};
-    if (!base) return false;
-    unsigned expected = 0;
-    if (!initialization.compare_exchange_strong(expected, 1, std::memory_order_acq_rel))
-        return expected == 2;
-    Validation validation{base,checks,sizeof(checks)/sizeof(checks[0])};
-    validation.cacheRanges = true;
-    dl_iterate_phdr(Validate, &validation);
-    if (validation.result == ValidationResult::ModuleUnavailable) {
-        NativeDriverPending();
-        initialization.store(0, std::memory_order_release);
-        return false;
+namespace {
+struct SelfRead {
+    std::uintptr_t address;
+    void* output;
+    std::size_t size;
+    bool mapped = false;
+    bool copied = false;
+};
+
+int CopyReadableModule(dl_phdr_info* info, std::size_t, void* argument) noexcept {
+    if (!info || !info->dlpi_phdr) return 0;
+    auto& request = *static_cast<SelfRead*>(argument);
+    if (request.address < info->dlpi_addr) return 0;
+    const auto relative = request.address - info->dlpi_addr;
+    for (std::size_t i = 0; i < info->dlpi_phnum; ++i) {
+        const auto& segment = info->dlpi_phdr[i];
+        if (segment.p_type != PT_LOAD || relative < segment.p_vaddr ||
+            relative - segment.p_vaddr >= segment.p_memsz) continue;
+        request.mapped = true;
+        if ((segment.p_flags & PF_R) != 0 &&
+            request.size <= segment.p_memsz - (relative - segment.p_vaddr)) {
+            std::memcpy(request.output, reinterpret_cast<const void*>(request.address), request.size);
+            request.copied = true;
+        }
+        return 1;
     }
-    if (validation.result == ValidationResult::InvalidProfile)
-        NativeDriverFailure();
-    else
-        InstallNativeDriver(base);
-    initialization.store(2, std::memory_order_release);
-    return true;
-#else
-    (void)base;
-    return true;
-#endif
+    return 0;
 }
+}
+
+bool ReadSelf(std::uintptr_t address, void* output,
+                                   std::size_t size) noexcept {
+    if (!address || !output || size == 0 || size > 256 ||
+        size > std::numeric_limits<std::uintptr_t>::max() - address) return false;
+    SelfRead request{address, output, size};
+    dl_iterate_phdr(CopyReadableModule, &request);
+    if (request.mapped) return request.copied;
+
+    if (address > static_cast<std::uintptr_t>(std::numeric_limits<off_t>::max())) return false;
+    const int descriptor = open("/proc/self/mem", O_RDONLY | O_CLOEXEC);
+    if (descriptor < 0) return false;
+    const auto copied = pread(descriptor, output, size, static_cast<off_t>(address));
+    close(descriptor);
+    return copied == static_cast<ssize_t>(size);
+}
+
 }

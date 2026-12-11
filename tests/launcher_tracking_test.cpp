@@ -1,6 +1,5 @@
 #include "../src/main/jni/System/Hooks/LauncherTracking.h"
-#include "../src/main/jni/Trigger/NativeProfile.h"
-#include "../src/main/jni/Trigger/TriggerCompatibility.h"
+#include "../src/main/jni/System/NativeProfile.h"
 #include "license_gate_stub.h"
 #include <array>
 #include <cassert>
@@ -33,9 +32,9 @@ static bool Eligible(Address target) {
     if (!enemies.count(target)) return false;
     const auto options = launcher_tracking::Read();
     const auto kind = target == 500 ? launcher_tracking::Targets::Vehicles : launcher_tracking::Targets::Players;
-    if (!PhantomTrigger::IncludesTarget(options.targets, kind)) return false;
+    if (!launcher_tracking::IncludesTarget(options.targets, kind)) return false;
     const auto position = positions.at(target);
-    return std::isfinite(PhantomTrigger::ProjectedTargetDistance({position.x, position.y, 1}, {}, options.fov));
+    return std::isfinite(launcher_tracking::ProjectedTargetDistance({position.x, position.y, 1}, {}, options.fov));
 }
 static bool Position(Address target, Point& point) { point = positions.at(target); return true; }
 static Address OriginalFind(Address, Method method) { ++findCalls; lastMethod = method; return fallback; }
@@ -44,7 +43,7 @@ static void OriginalVelocity(Address simulator, float, Method method) {
     lastMethod = method;
     originalTarget = 0;
     if (!simulator) return;
-    PhantomTrigger::CompatibilityDetail::ReadSelf(simulator + 0xA8, &originalTarget, sizeof(originalTarget));
+    native_profile::ReadSelf(simulator + 0xA8, &originalTarget, sizeof(originalTarget));
     if (nativeHoming && originalTarget) {
         const Point velocity{0, 10, 0};
         std::memcpy(reinterpret_cast<void*>(simulator + 0x24), &velocity, sizeof(velocity));
@@ -52,13 +51,13 @@ static void OriginalVelocity(Address simulator, float, Method method) {
 }
 static void OriginalDestroy(Address, Method method) { ++destroyCalls; lastMethod = method; }
 
-namespace PhantomTrigger::NativeProfileDetail {
+namespace native_profile {
 bool ValidateEntrypoints(std::uintptr_t, const CodeCheck*, std::size_t, const char*& failure) noexcept {
     failure = profileReady ? nullptr : "Waiting for decoded RPG projectile velocity";
     return profileReady;
 }
 }
-namespace PhantomTrigger::CompatibilityDetail {
+namespace native_profile {
 bool ReadSelf(std::uintptr_t address, void* output, std::size_t size) noexcept {
     for (const auto& range : readable) {
         if (address >= range.first && address - range.first <= range.second &&

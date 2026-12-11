@@ -45,12 +45,13 @@ inline bool sceneValid = false, materialValid = false, shaderAttempted = false;
 inline CaptureSchedule captureSchedule;
 inline unsigned long long captureSerial = 0;
 inline char shaderError[512]{};
-inline GLint blurSource=-1, blurTexel=-1, lensBackdrop=-1, lensDiffuse=-1, lensLight=-1, lensDisplay=-1, lensBounds=-1, lensTint=-1, lensMaterial=-1, lensFrost=-1;
+inline GLint blurSource=-1, blurTexel=-1, lensBackdrop=-1, lensDiffuse=-1, lensLight=-1, lensDisplay=-1, lensBounds=-1, lensTint=-1, lensMaterial=-1, lensFrost=-1, lensClay=-1;
 struct MaterialDraw {
     ImVec2 lo, hi;
     ImVec4 tint;
     float radius, strength, alpha;
     float frost = 0.f;
+    float clay = 0.f;
 };
 inline std::array<MaterialDraw, 128> materialDraws{};
 inline unsigned materialCount = 0;
@@ -127,6 +128,7 @@ uniform vec4 bounds;
 uniform vec4 tint;
 uniform vec4 material;
 uniform float frost;
+uniform float clay;
 void main(){
     vec2 halfSize=bounds.zw*0.5;
     float r=min(material.x,min(halfSize.x,halfSize.y));
@@ -139,6 +141,31 @@ void main(){
     vec2 normal=length(outer)>0.001 ? normalize(outer)*sign(p) :
         (q.x>q.y?vec2(sign(p.x),0):vec2(0,sign(p.y)));
     float minSide=min(bounds.z,bounds.w);
+    if(abs(clay)>0.0001) {
+        float depth=max(0.0,-sd);
+        float bevel=min(10.0*material.w,minSide*0.30);
+        float edgeWeight=exp(-depth/max(1.0,bevel));
+        vec2 direction=normal*sign(clay);
+        vec3 surfaceNormal=normalize(vec3(direction*edgeWeight*0.95,0.9));
+        vec3 illumination=normalize(vec3(-0.55,-0.8,1.25));
+        float diffuseLight=max(dot(surfaceNormal,illumination),0.0);
+        float directional=dot(normal,normalize(vec2(-0.55,-0.8)));
+        vec3 base=tint.rgb*(0.75+0.34*diffuseLight);
+        base+=vec3(0.014,0.013,0.019)*(0.5-local.y/bounds.w);
+        float lip=exp(-depth/max(1.0,bevel*0.45));
+        if(clay>0.0) {
+            base+=vec3(0.035,0.032,0.045)*max(directional,0.0)*lip;
+            base-=vec3(0.025,0.023,0.032)*max(-directional,0.0)*edgeWeight;
+            vec3 halfLight=normalize(illumination+vec3(0.0,0.0,1.0));
+            base+=vec3(0.012,0.011,0.017)*pow(max(dot(surfaceNormal,halfLight),0.0),14.0);
+        } else {
+            base*=0.94;
+            base-=vec3(0.050,0.047,0.065)*max(directional,0.0)*edgeWeight;
+            base+=vec3(0.027,0.024,0.037)*max(-directional,0.0)*lip;
+        }
+        color=vec4(clamp(base,vec3(0.0),vec3(1.0)),coverage*material.z);
+        return;
+    }
     float inset=minSide*0.07;
     vec2 innerHalf=halfSize-vec2(inset);
     float innerRadius=min(max(r-inset,2.0*material.w),min(innerHalf.x,innerHalf.y));
@@ -182,6 +209,7 @@ void main(){
         lensBounds=glGetUniformLocation(liquidProgram,"bounds"); lensTint=glGetUniformLocation(liquidProgram,"tint");
         lensMaterial=glGetUniformLocation(liquidProgram,"material");
         lensFrost=glGetUniformLocation(liquidProgram,"frost");
+        lensClay=glGetUniformLocation(liquidProgram,"clay");
     }
     glGenVertexArrays(1, &glassVao);
 }
@@ -319,6 +347,7 @@ inline void DrawMaterial(const ImDrawList*, const ImDrawCmd* cmd) {
     glUniform4f(lensTint,p.tint.x,p.tint.y,p.tint.z,p.tint.w);
     glUniform4f(lensMaterial,p.radius*scale.x,p.strength,p.alpha,scale.x);
     glUniform1f(lensFrost,p.frost);
+    glUniform1f(lensClay,p.clay);
     glDrawArrays(GL_TRIANGLES,0,6);
     glBindSampler(0,previousSampler);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,previousTexture1); glBindSampler(1,previousSampler1);
@@ -341,6 +370,44 @@ inline bool Liquid(ImDrawList* draw, ImVec2 lo, ImVec2 hi, float radius, ImVec4 
 #endif
     draw->AddRectFilled(lo,hi,ImGui::GetColorU32(ImVec4(tint.x,tint.y,tint.z,opacity)),radius);
     return false;
+}
+
+inline void Soft(ImDrawList* draw, ImVec2 lo, ImVec2 hi, float radius,
+                 ImVec4 tint, float elevation=1.f) {
+    if(!draw || hi.x<=lo.x || hi.y<=lo.y) return;
+    const auto clipMin=draw->GetClipRectMin(), clipMax=draw->GetClipRectMax();
+    if(hi.x<=clipMin.x || hi.y<=clipMin.y || lo.x>=clipMax.x || lo.y>=clipMax.y) return;
+    const float opacity=ImClamp(tint.w,0.f,1.f);
+    const float height=ImClamp(elevation,-3.f,3.f);
+    const float unit=ImClamp(radius/10.f,.5f,1.8f);
+    if(height>0.f) {
+        const float offset=2.f*unit*height;
+        for(int layer=6;layer>0;--layer) {
+            const float spread=layer*.65f*unit;
+            const ImVec2 shadowLo=lo+ImVec2(offset-spread,offset*1.5f-spread);
+            const ImVec2 shadowHi=hi+ImVec2(offset+spread,offset*1.5f+spread);
+            draw->AddRectFilled(shadowLo,shadowHi,
+                ImGui::GetColorU32(ImVec4(.008f,.007f,.016f,.035f*opacity)),radius+spread);
+        }
+    }
+    if(height==0.f) {
+        draw->AddRectFilled(lo,hi,ImGui::GetColorU32(tint),radius);
+        return;
+    }
+#ifndef CLAY_CPU_PREVIEW
+    const auto index=materialCount;
+#endif
+    const bool live=Liquid(draw,lo,hi,radius,tint,0.f,opacity);
+#ifndef CLAY_CPU_PREVIEW
+    if(live) materialDraws[index].clay=height;
+#else
+    (void)live;
+#endif
+    if(!live) {
+        const auto light=ImGui::GetColorU32(ImVec4(.83f,.80f,.94f,.10f*opacity));
+        const auto dark=ImGui::GetColorU32(ImVec4(.01f,.008f,.02f,.22f*opacity));
+        draw->AddRect(lo+ImVec2(1,1),hi-ImVec2(1,1),height>0?light:dark,radius,0,1.f);
+    }
 }
 
 inline bool SceneImage(ImDrawList* draw, ImVec2 lo, ImVec2 hi, float radius,

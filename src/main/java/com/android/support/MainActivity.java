@@ -25,11 +25,11 @@ public class MainActivity extends Activity {
             status.setTextColor(Color.WHITE);
             status.setTextSize(16);
             status.setBackgroundColor(Color.rgb(17, 20, 23));
-            status.setText("SHAI production native library loaded");
+            status.setText(getString(R.string.app_name) + " production native library loaded");
             setContentView(status);
         } catch (UnsatisfiedLinkError error) {
             new AlertDialog.Builder(this).setTitle("Production library unavailable")
-                .setMessage("The real SHAI native library could not be loaded. Rebuild the production APK for this device.\n\n" + error.getMessage())
+                .setMessage("The real " + getString(R.string.app_name) + " native library could not be loaded. Rebuild the production APK for this device.\n\n" + error.getMessage())
                 .setPositiveButton("Close", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialog, int which) {
                         MainActivity.this.finish();

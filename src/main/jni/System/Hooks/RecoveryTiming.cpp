@@ -1,7 +1,7 @@
 #include "RecoveryTiming.h"
 #include "../../Runtime/ManagedRead.h"
 #include "../../Security/Access.h"
-#include "../../Trigger/NativeProfile.h"
+#include "../NativeProfile.h"
 #include "../../IL2CppSDKGenerator/Dobby/dobby.h"
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@ using Timer=float(*)(Address,Method);
 using ComponentTimer=float(*)(Address,Address,Address,Method);
 using TotalTimer=float(*)(Address,int,Method);
 using Save=void(*)(Address,std::uint32_t,float,std::uint8_t,Method);
-using PhantomTrigger::NativeProfileDetail::CodeCheck;
+using native_profile::CodeCheck;
 constexpr CodeCheck profile[]{
     {"BR save timing differs",0x5B7606C,{0xff,0x43,0x01,0xd1,0xe8,0x0b,0x00,0xfd,0xfe,0x0f,0x00,0xf9,0xf8,0x5f,0x02,0xa9}},
     {"MP save timing differs",0xBEF770C,{0xe8,0x0f,0x1d,0xfc,0xfe,0x07,0x00,0xf9,0xf6,0x57,0x01,0xa9,0xf4,0x4f,0x02,0xa9}},
@@ -143,7 +143,7 @@ bool Install(Address base) {
     if(!Requested()) return false;
     if(!verifiedBase) {
         const char* reason=nullptr;
-        if(!PhantomTrigger::NativeProfileDetail::ValidateEntrypoints(base,profile,std::size(profile),reason)) return false;
+        if(!native_profile::ValidateEntrypoints(base,profile,std::size(profile),reason)) return false;
         verifiedBase=base;
         if(!queries.match) queries.match=NativeMatch;
         if(!queries.pawn) queries.pawn=NativePawn;

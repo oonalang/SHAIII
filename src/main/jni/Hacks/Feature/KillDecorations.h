@@ -1,7 +1,7 @@
 #pragma once
 #include "../../ImGui/imgui.h"
 #include "../../Security/Access.h"
-#include "../../Trigger/NativeProfile.h"
+#include "../../System/NativeProfile.h"
 #include "../../Runtime/ManagedRead.h"
 #include <algorithm>
 #include <array>
@@ -33,7 +33,7 @@ inline constexpr ConfigSchema schemas[]{
     {"Kill board", 0xBB097F8, 0xBB09938, 0x28, 0x68, 0x48},
     {"Kill broadcast", 0xBB09B54, 0xBB09C94, 0x24, 0x60, 0x58}
 };
-inline constexpr PhantomTrigger::NativeProfileDetail::CodeCheck profile[]{
+inline constexpr native_profile::CodeCheck profile[]{
     {"Kill icon config differs", 0xBB09E80, {0xfe,0x0f,0x1e,0xf8,0xf4,0x4f,0x01,0xa9,0x34,0xce,0x01,0x90,0xf3,0x03,0x00,0xaa}},
     {"Kill icon name getter differs", 0xBB09FC0, {0xe8,0x03,0x00,0xaa,0xe0,0x03,0x1f,0xaa,0xe2,0x03,0x1f,0xaa,0x01,0x31,0x40,0xf9}},
     {"Kill board config differs", 0xBB097F8, {0xfe,0x0f,0x1e,0xf8,0xf4,0x4f,0x01,0xa9,0x34,0xce,0x01,0x90,0xf3,0x03,0x00,0xaa}},
@@ -124,7 +124,7 @@ inline bool InstallCollectors(std::uintptr_t base) {
     if (collectorsReady.load(std::memory_order_acquire)) return true;
     if (!verified) {
         const char* failure = nullptr;
-        if (!PhantomTrigger::NativeProfileDetail::ValidateEntrypoints(base, profile, std::size(profile), failure))
+        if (!native_profile::ValidateEntrypoints(base, profile, std::size(profile), failure))
             return false;
         for (int kind = 0; kind < 3; ++kind)
             nameGetters[kind] = reinterpret_cast<NameGetter>(base + schemas[kind].nameGetter);

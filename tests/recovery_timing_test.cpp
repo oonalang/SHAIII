@@ -1,6 +1,6 @@
 #include "../src/main/jni/System/Hooks/RecoveryTiming.h"
 #include "../src/main/jni/Runtime/ManagedRead.h"
-#include "../src/main/jni/Trigger/NativeProfile.h"
+#include "../src/main/jni/System/NativeProfile.h"
 #include "license_gate_stub.h"
 #include <array>
 #include <cassert>
@@ -62,7 +62,7 @@ extern "C" int DobbyHook(void* address,void* replacement,void** original) {
     else *original=reinterpret_cast<void*>(ActionOriginal);
     return rva==failed?-1:0;
 }
-namespace PhantomTrigger::NativeProfileDetail {
+namespace native_profile {
 bool ValidateEntrypoints(std::uintptr_t,const CodeCheck* checks,std::size_t count,const char*&) noexcept {
     ++profileChecks;assert(checks && count==11);
     for(std::size_t i=0;i<9;++i) assert(checks[i].rva!=0xA0C6944 && checks[i].rva!=0xA0BB1EC);

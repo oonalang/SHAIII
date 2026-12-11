@@ -1,7 +1,6 @@
 #include "LauncherTracking.h"
 #include "../../Security/Access.h"
-#include "../../Trigger/NativeProfile.h"
-#include "../../Trigger/TriggerCompatibility.h"
+#include "../NativeProfile.h"
 #include "../../Runtime/ManagedRead.h"
 #include "../../IL2CppSDKGenerator/Dobby/dobby.h"
 #include <algorithm>
@@ -17,7 +16,7 @@ using Method = const void*;
 using FindTarget = Address(*)(Address, Method);
 using Update = void(*)(Address, float, Method);
 using Destroy = void(*)(Address, Method);
-using PhantomTrigger::NativeProfileDetail::CodeCheck;
+using native_profile::CodeCheck;
 constexpr CodeCheck profile[]{
     {"RPG target acquisition differs", 0xD562BE8, {0xff,0xc3,0x04,0xd1,0xef,0x3b,0x09,0x6d,0xed,0x33,0x0a,0x6d,0xeb,0x2b,0x0b,0x6d}},
     {"FHJ target acquisition differs", 0xC2DAAE0, {0xff,0xc3,0x01,0xd1,0xfe,0x67,0x03,0xa9,0xf8,0x5f,0x04,0xa9,0xf6,0x57,0x05,0xa9}},
@@ -114,7 +113,7 @@ bool LauncherProjectile(Address projectile) noexcept {
     const auto name = Field<Address>(klass, 0x10);
     constexpr char expected[] = "WeaponProjectile_RPG";
     std::array<char, sizeof(expected)> actual{};
-    return name && PhantomTrigger::CompatibilityDetail::ReadSelf(name, actual.data(), actual.size()) &&
+    return name && native_profile::ReadSelf(name, actual.data(), actual.size()) &&
         std::memcmp(actual.data(), expected, actual.size()) == 0;
 }
 Address FlightTarget(Address simulator, Address projectile, Address owner) {
@@ -200,7 +199,7 @@ bool Install(Address base) {
         (verifiedBase && verifiedBase != base)) return false;
     if (!verifiedBase) {
         const char* failure = nullptr;
-        if (!PhantomTrigger::NativeProfileDetail::ValidateEntrypoints(base, profile, std::size(profile), failure)) {
+        if (!native_profile::ValidateEntrypoints(base, profile, std::size(profile), failure)) {
             const bool unsupported = failure && (std::strcmp(failure, "Unsupported game library build ID") == 0 ||
                 std::any_of(std::begin(profile), std::end(profile), [&](const CodeCheck& entry) { return failure == entry.failure; }));
             status.store(unsupported ? Status::Unsupported : Status::Waiting);

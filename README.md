@@ -12,7 +12,7 @@ The preview uses a checkerboard to make background blur visible. It renders the 
 
 | Feature | Location | Integration |
 | --- | --- | --- |
-| Triggerbot | Aim | Native target queries, Both / ADS Only input modes, shot confirmation and optional dot crosshair |
+| Crosshair | Aim | Independent enable control with configurable shape, size, color, outline and offsets |
 | No sprint-to-fire delay | Movement | Authorized sprint-delay hook with original-call and metadata passthrough |
 | No crouch | Movement | Toggleable native patch, restored on disable or invalid session |
 | No slide fatigue | Movement | Local-player fatigue reset with original cooldown and metadata preserved |
@@ -46,7 +46,7 @@ The existing live authentication endpoint already supports this client. The sepa
 
 The layout uses the same separation of panel geometry, widget rendering, and touch input found in NPC’s Lite port. SHAI uses its own frosted surfaces, fonts, and icons. [Lite UI source notes](https://github.com/oonalang/NPC/blob/898c42d7a68b7ea49171b0fccfca3191cfef156c/src/main/jni/Assets/LITE_UI_SOURCES.md)
 
-[Main menu](docs/previews/movement.png) · [Small landscape preview](docs/previews/landscape.png) · [Portrait](docs/previews/portrait.png) · [Aim](docs/previews/trigger.png) · [Blueprint settings](docs/previews/blueprints.png)
+[Main menu](docs/previews/movement.png) · [Small landscape preview](docs/previews/landscape.png) · [Portrait](docs/previews/portrait.png) · [Aim](docs/previews/aim.png) · [Blueprint settings](docs/previews/blueprints.png)
 
 ## Remote video, logos and label
 
@@ -76,7 +76,7 @@ Both native targets were compiled successfully with NDK r22. A complete APK and 
 ## Checks
 
 ```sh
-tests/run-trigger-tests.sh
+tests/run-native-tests.sh
 tests/run-slide-fatigue-tests.sh
 tests/run-migrated-feature-tests.sh
 tests/run-esp-stability-tests.sh
@@ -87,7 +87,7 @@ python3 tests/ui_assets_panel_test.py --php /path/to/php
 
 The panel suite includes signed PHP/C++ round trips, renewal and replay rejection, revocation, device-seat limits, concurrent login, response parsing and authorization expiry. `tests/run-panel-tests.sh --live-invalid-key` additionally checks the deployed HTTPS transport with a deliberately invalid random key.
 
-These suites cover trigger decisions and native profile rejection; pickup / fatigue restoration; hitbox geometry, ownership and callback passthrough; tier filtering and the SkinHax equipment adapter; authorization expiry and sprint metadata; media manifests and loop timing; and PHP authentication, CSRF, atomic saves and preservation of existing license data. Feature and media host tests use AddressSanitizer / UndefinedBehaviorSanitizer. Native game methods in the callback tests are fixtures, so passing them does not establish live gameplay behavior.
+These suites cover shared native profile rejection and crosshair appearance; pickup / fatigue restoration; hitbox geometry, ownership and callback passthrough; tier filtering and the SkinHax equipment adapter; authorization expiry and sprint metadata; media manifests and loop timing; and PHP authentication, CSRF, atomic saves and preservation of existing license data. Feature and media host tests use AddressSanitizer / UndefinedBehaviorSanitizer. Native game methods in the callback tests are fixtures, so passing them does not establish live gameplay behavior.
 
 ESP checks exercise health layout, Unicode string lifetime, bounded player snapshots, inaccessible memory, crowded-scene vertex limits and match transitions under AddressSanitizer / UndefinedBehaviorSanitizer. See [ESP stability notes](docs/ESP_STABILITY.md) for the fixes and device retest steps.
 

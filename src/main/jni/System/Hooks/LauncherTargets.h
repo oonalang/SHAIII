@@ -1,10 +1,15 @@
 #pragma once
-#include "TriggerRuntime.h"
 #include <cmath>
 #include <cstdint>
 #include <limits>
 
-namespace PhantomTrigger {
+namespace launcher_tracking {
+struct Point3 {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+};
+
 enum class TrackingTargets : std::uint8_t { Players = 1, Vehicles = 2, Both = 3 };
 inline bool IncludesTarget(TrackingTargets selected, TrackingTargets kind) noexcept {
     return (static_cast<unsigned>(selected) & static_cast<unsigned>(kind)) != 0;

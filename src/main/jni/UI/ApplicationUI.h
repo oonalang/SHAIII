@@ -1,7 +1,6 @@
 #pragma once
 #include "StudioComponents.h"
-#include "../Trigger/TriggerRuntime.h"
-#include "../Trigger/TriggerDotStyle.h"
+#include "CrosshairStyle.h"
 #include "../Migration/FeatureRuntime.h"
 #include "../BlueprintTierFilter.h"
 #include <string>
@@ -38,43 +37,53 @@ static void BuildTab();
 
 
 static void Visuals() {
-    ControlColumns([] {
-        ControlCard("Overlay", [] {
-            Toggle("Enable ESP", &Config.ESPMenu.Esp);
-            Toggle("Player lines", &Config.ESPMenu.isPlayerLine);
-            Toggle("Player boxes", &Config.ESPMenu.Box);
-            Toggle("Health", &Config.ESPMenu.Health);
-            Toggle("Names", &Config.ESPMenu.Name);
-            Toggle("Distance", &Config.ESPMenu.Distance);
-            Toggle("Off-screen alerts", &Config.ESPMenu.Alert);
-            Toggle("Vehicles", &Config.ESPMenu.Vehicles);
-            static const char* types[]{"Old type", "Classic", "Modern"};
-            Choice("ESP presentation", Config.WIDGETS_EXPERT.EUI, types, 3);
+    auto* draw=ImGui::GetWindowDrawList();
+    const auto heading=ImGui::GetCursorScreenPos();
+    Icon(draw,Add(heading,V(0,0)),S(20),0,Ink());
+    Text(draw,Add(heading,V(29,-2)),19,Ink(),"Visuals",0,true);
+    ImGui::SetCursorScreenPos(Add(heading,V(0,32)));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,V(7,4));
+    Toggle("Enable ESP",&Config.ESPMenu.Esp,5);
+    Toggle("Player boxes",&Config.ESPMenu.Box,10);
+    Toggle("Vehicles",&Config.ESPMenu.Vehicles,6);
+    ImGui::Dummy(V(1,8));
+    static const char* types[]{"Old type","Classic","Modern"};
+    Choice("ESP presentation",Config.WIDGETS_EXPERT.EUI,types,3);
+    static const char* origins[]{"Top","Center","Bottom"};
+    Choice("Line origin",Config.ESPMenu.Target,origins,3);
+    Toggle("Names",&Config.ESPMenu.Name,8,false);
+    Toggle("Distance",&Config.ESPMenu.Distance,7,false);
+    ImGui::PopStyleVar();
+    if(ImGui::TreeNodeEx("More overlay settings",
+        ImGuiTreeNodeFlags_NoTreePushOnOpen|ImGuiTreeNodeFlags_SpanAvailWidth)) {
+        ControlCard("Player details",[] {
+            Toggle("Player lines",&Config.ESPMenu.isPlayerLine,2);
+            Toggle("Health",&Config.ESPMenu.Health,5);
+            Toggle("Off-screen alerts",&Config.ESPMenu.Alert,2);
         });
-    }, [] {
-        ControlCard("Visibility", [] {
-            Toggle("Spectate without delay", &Config.ExtraMenu.Spectate);
-            Toggle("Wallhack glow", &checkboxStates["wallhack"]);
-            Toggle("Multiplayer radar", &Config.ExtraMenu.Radar1);
-            Toggle("Royale tags", &checkboxStates["BRTAGS"]);
+        ControlCard("Visibility",[] {
+            Toggle("Spectate without delay",&Config.ExtraMenu.Spectate);
+            Toggle("Wallhack glow",&checkboxStates["wallhack"]);
+            Toggle("Multiplayer radar",&Config.ExtraMenu.Radar1);
+            Toggle("Royale tags",&checkboxStates["BRTAGS"]);
         });
-        ControlCard("Overlay colors", [] {
-            if (ImGui::CollapsingHeader("Player colors")) {
-                Color("Player box", Config.sColorsESPPLAYER.BoxPLAYER);
-                Color("Player line", Config.sColorsESPPLAYER.LinePLAYER);
-                Color("Player name", Config.sColorsESPPLAYER.NamePLAYER);
-                Color("Player health", Config.sColorsESPPLAYER.HealthPLAYER);
-                Color("Player distance", Config.sColorsESPPLAYER.DistancePLAYER);
+        ControlCard("Overlay colors",[] {
+            if(ImGui::CollapsingHeader("Player colors")) {
+                Color("Player box",Config.sColorsESPPLAYER.BoxPLAYER);
+                Color("Player line",Config.sColorsESPPLAYER.LinePLAYER);
+                Color("Player name",Config.sColorsESPPLAYER.NamePLAYER);
+                Color("Player health",Config.sColorsESPPLAYER.HealthPLAYER);
+                Color("Player distance",Config.sColorsESPPLAYER.DistancePLAYER);
             }
-            if (ImGui::CollapsingHeader("Bot colors")) {
-                Color("Bot box", Config.sColorsESPBOT.BoxBOT);
-                Color("Bot line", Config.sColorsESPBOT.LineBOT);
-                Color("Bot name", Config.sColorsESPBOT.NameBOT);
-                Color("Bot health", Config.sColorsESPBOT.HealthBOT);
-                Color("Bot distance", Config.sColorsESPBOT.DistanceBOT);
+            if(ImGui::CollapsingHeader("Bot colors")) {
+                Color("Bot box",Config.sColorsESPBOT.BoxBOT);
+                Color("Bot line",Config.sColorsESPBOT.LineBOT);
+                Color("Bot name",Config.sColorsESPBOT.NameBOT);
+                Color("Bot health",Config.sColorsESPBOT.HealthBOT);
+                Color("Bot distance",Config.sColorsESPBOT.DistanceBOT);
             }
         });
-    });
+    }
 }
 
 static void Movement() {
@@ -107,15 +116,15 @@ static void Movement() {
 }
 
 static void CrosshairControls() {
-    auto& style = TriggerDotStyle::appearance;
-    TriggerDotStyle::Normalize(style);
+    auto& style = crosshair::appearance;
+    crosshair::Normalize(style);
     static const char* shapes[]{"Dot", "Cross", "Circle", "Circle and cross", "T-shape"};
     Choice("Crosshair style", style.shape, shapes, 5);
-    Slider("Crosshair size", &style.radius, 1, style.shape == TriggerDotStyle::Shape::Dot ? 12 : 32, "%.0f px");
+    Slider("Crosshair size", &style.radius, 1, style.shape == crosshair::Shape::Dot ? 12 : 32, "%.0f px");
     Color("Crosshair color", style.color);
     if (ImGui::CollapsingHeader("Crosshair adjustments")) {
-        if (style.shape != TriggerDotStyle::Shape::Dot) {
-            if (style.shape != TriggerDotStyle::Shape::Circle) Slider("Crosshair gap", &style.gap, 0, 24, "%.0f px");
+        if (style.shape != crosshair::Shape::Dot) {
+            if (style.shape != crosshair::Shape::Circle) Slider("Crosshair gap", &style.gap, 0, 24, "%.0f px");
             Slider("Crosshair thickness", &style.thickness, 1, 8, "%.1f px");
             Toggle("Center dot", &style.centerDot);
         }
@@ -127,21 +136,14 @@ static void CrosshairControls() {
         Slider("Vertical offset", &style.offsetY, -100, 100, "%.0f px");
     }
     if (Button("Reset crosshair", ImVec2(-1, S(28)))) style = {};
-    TriggerDotStyle::Normalize(style);
+    crosshair::Normalize(style);
 }
 
 static void AimControls() {
     ControlColumns([] {
-        ControlCard("Triggerbot", [] {
-            auto settings = PhantomTrigger::GetSettings();
-            Toggle("Triggerbot", &settings.enabled);
-            static const char* modes[]{"Both", "ADS Only"};
-            int mode = settings.mode == PhantomTrigger::Mode::ADSOnly ? 1 : 0;
-            Choice("Triggerbot Mode", mode, modes, 2);
-            settings.mode = mode ? PhantomTrigger::Mode::ADSOnly : PhantomTrigger::Mode::Both;
-            Toggle("Crosshair", &settings.showDot);
-            if (settings.showDot) CrosshairControls();
-            PhantomTrigger::SetSettings(settings);
+        ControlCard("Crosshair", [] {
+            Toggle("Crosshair", &crosshair::enabled);
+            if (crosshair::enabled) CrosshairControls();
         });
         ControlCard("Additional controls", [] {
             Toggle("Aimbot 360", &Config.Aim.Aimbot360);
@@ -327,7 +329,7 @@ static void LoginPanel() {
         if(remember) RememberKeySave(true);
         LoginPending=true;AuthError.clear();const std::string key(s);
         std::thread([key] {
-            try {LoginResult=Login(key.c_str());} catch(...) {LoginResult="SHAI sign-in failed. Try again.";}
+            try {LoginResult=Login(key.c_str());} catch(...) {LoginResult="NIC X SHAI sign-in failed. Try again.";}
             LoginFinished.store(true,std::memory_order_release);
         }).detach();
     }
@@ -436,9 +438,12 @@ static void HomeTab() {
 }
 
 static void AboutTab() {
-    ControlCard("SHAI", [] {
-        ImGui::TextWrapped("Your SHAI panel manages license keys, expiry, video and branding.");
-        ImGui::TextUnformatted("SHAI 1.1");
+    ControlCard("About", [] {
+        const auto at=ImGui::GetCursorScreenPos();
+        const float brandWidth=shai::Wordmark(ImGui::GetWindowDrawList(),at,TitleFont,S(20),Ink(),shai::wordmarkPurple);
+        ImGui::Dummy(ImVec2(brandWidth,S(25)));
+        ImGui::TextUnformatted("Version 1.1");
+        ImGui::TextWrapped("Your NIC X SHAI panel manages license keys, expiry, video and branding.");
         if (Button("Build details")) Page = 8;
     });
 }
@@ -497,7 +502,11 @@ static const char* BuildConfig() {
 
 static void BuildTab() {
     ControlColumns([] {
-        ControlCard("SHAI 1.1", [] {
+        ControlCard("Application", [] {
+            const auto at=ImGui::GetCursorScreenPos();
+            const float brandWidth=shai::Wordmark(ImGui::GetWindowDrawList(),at,TitleFont,S(18),Ink(),shai::wordmarkPurple);
+            ImGui::Dummy(ImVec2(brandWidth,S(23)));
+            ImGui::TextUnformatted("Version 1.1");
             ImGui::Text("Built %s at %s", BuildDateStr().c_str(), __TIME__);
             ImGui::Text("Architecture: %s", BuildAbi());
             ImGui::Text("Configuration: %s", BuildConfig());

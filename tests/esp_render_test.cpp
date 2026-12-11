@@ -21,8 +21,7 @@
 float speedHackMultiplier=1;
 #include "../src/main/jni/Hacks/Feature/DrawESP.h"
 
-static int shots=0,instantCalls=0,projectileCalls=0,aimCalls=0;
-namespace PhantomTrigger {void NotifyNativeShot(std::uintptr_t) noexcept {++shots;}}
+static int instantCalls=0,projectileCalls=0,aimCalls=0;
 using Address=std::uintptr_t;
 template<std::size_t Size> using Block=std::array<unsigned char,Size>;
 template<class T,std::size_t Size> static void Put(Block<Size>& block,std::size_t offset,T value) {
@@ -148,7 +147,7 @@ int main() {
     Config.Aim.AimSilent=true;Config.Aim.By=EAim::Distance;Config.Aim.Trigger=EAimTrigger::None;
     Put(enemy,0x310,Address{1});
     WeaponFireComponent_Instant_CreateBulletLine(1,{},{},false);CreateBulletProjectile(nullptr,{},{},nullptr,0,0,false,{});
-    assert(instantCalls==1 && projectileCalls==1 && shots==2);
+    assert(instantCalls==1 && projectileCalls==1);
     Put(enemy,0x310,At(head));Config.Aim.Aimbot360=true;AimBot_Func();assert(aimCalls==1);
     currentMatch=0;AimBot_Func();assert(aimCalls==1);
     license_test::allowed=false;assert(!Frame());

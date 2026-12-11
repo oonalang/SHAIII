@@ -24,8 +24,8 @@ static float S(float n) { return n * Scale; }
 static ImVec2 V(float x, float y) { return ImVec2(S(x), S(y)); }
 static ImVec2 Add(ImVec2 a, ImVec2 b) { return ImVec2(a.x+b.x, a.y+b.y); }
 static float Clamp(float v, float lo, float hi) { return std::max(lo, std::min(hi, v)); }
-static ImU32 Ink() { return IM_COL32(248,250,255,255); }
-static ImU32 Muted() { return IM_COL32(187,196,212,255); }
+static ImU32 Ink() { return IM_COL32(242,240,248,255); }
+static ImU32 Muted() { return IM_COL32(168,166,183,255); }
 static ImU32 Accent(int alpha=255) {
     ImVec4 c=ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
     c.w=alpha/255.f;
@@ -55,7 +55,7 @@ struct Theme {
         ImGui::StyleColorsDark(&style);
         style.WindowPadding=ImVec2(10,8);
         style.FramePadding=ImVec2(8,6);
-        style.ItemSpacing=ImVec2(8,6);
+        style.ItemSpacing=ImVec2(8,5);
         style.ItemInnerSpacing=ImVec2(8,6);
         style.CellPadding=ImVec2(8,4);
         style.WindowRounding=18; style.ChildRounding=14;
@@ -66,12 +66,14 @@ struct Theme {
         style.WindowMenuButtonPosition=ImGuiDir_None;
         auto* c=style.Colors;
         
-        const ImVec4 a(accent?accent[0]:.678f,accent?accent[1]:.753f,accent?accent[2]:1.f,1.f);
+        const bool defaultAccent=!accent ||
+            (std::fabs(accent[0]-.678f)<.004f && std::fabs(accent[1]-.753f)<.004f && accent[2]>.996f);
+        const ImVec4 a=defaultAccent?ImVec4(.70f,.56f,.90f,1.f):ImVec4(accent[0],accent[1],accent[2],1.f);
         c[ImGuiCol_Text]=ImVec4(.94f,.95f,1.f,1.f);
         c[ImGuiCol_TextDisabled]=ImVec4(.52f,.57f,.70f,1.f);
         c[ImGuiCol_WindowBg]=ImVec4(.065f,.075f,.095f,.45f);
         c[ImGuiCol_ChildBg]=ImVec4(0,0,0,0);
-        c[ImGuiCol_PopupBg]=ImVec4(.07f,.08f,.10f,1.f);
+        c[ImGuiCol_PopupBg]=ImVec4(.11f,.105f,.145f,1.f);
         c[ImGuiCol_Border]=ImVec4(.45f,.48f,.54f,.28f);
         c[ImGuiCol_FrameBg]=ImVec4(.11f,.12f,.15f,1.f);
         c[ImGuiCol_FrameBgHovered]=ImVec4(.17f,.18f,.22f,1.f);
@@ -116,12 +118,29 @@ static bool Tap(const char* id,ImVec2 size) {
     return pressed && (!custom::touch::Applies() || custom::touch::Tap());
 }
 static bool Button(const char* label,ImVec2 size=ImVec2(0,0),bool primary=false) {
-    if(primary) {
-        ImGui::PushStyleColor(ImGuiCol_Button,ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
-        ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(.06f,.08f,.12f,1.f));
-    }
+    ImGui::PushStyleColor(ImGuiCol_Button,ImVec4(0,0,0,0));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,ImVec4(0,0,0,0));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive,ImVec4(0,0,0,0));
+    ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(0,0,0,0));
     const bool clicked=ImGui::Button(label,size);
-    if(primary) ImGui::PopStyleColor(2);
+    ImGui::PopStyleColor(4);
+    if(ImGui::IsItemVisible()) {
+        auto* draw=ImGui::GetWindowDrawList();
+        const auto lo=ImGui::GetItemRectMin(),hi=ImGui::GetItemRectMax();
+        const bool held=ImGui::IsItemActive();
+        const float lift=held?-.4f:1.f;
+        const float light=ImGui::IsItemHovered()?.025f:0;
+        const auto accent=ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+        const ImVec4 tint=primary?ImVec4(accent.x,accent.y,accent.z,1.f):
+            ImVec4(.17f+light,.165f+light,.215f+light,1.f);
+        clay::Soft(draw,lo,hi,S(10),tint,lift);
+        const auto textSize=ImGui::CalcTextSize(label,nullptr,true);
+        const ImVec2 at((lo.x+hi.x-textSize.x)*.5f,(lo.y+hi.y-textSize.y)*.5f);
+        draw->PushClipRect(lo,hi,true);
+        draw->AddText(BodyFont,ImGui::GetFontSize(),at,
+            ImGui::GetColorU32(primary?IM_COL32(31,23,44,255):Ink()),label);
+        draw->PopClipRect();
+    }
     if(ImGui::IsItemHovered() && Description(label)[0]) ImGui::SetTooltip("%s",Description(label));
     return clicked && !(ImGui::IsMouseReleased(0) && ImGui::GetIO().MouseDragMaxDistanceSqr[0]>S(8)*S(8));
 }
@@ -155,7 +174,44 @@ static void Icon(ImDrawList* d, ImVec2 p, float size, int kind, ImU32 color) {
             d->AddLine(v(x+5,y+3),v(x,y+6),color,line);
             d->AddLine(v(x,y+6),v(x,y+12),color,line);
         }
-    } else { 
+    } else if(kind==5) {
+        d->AddCircle(v(12,6),4*u,color,18,line);
+        d->AddBezierCubic(v(4,22),v(4,11),v(20,11),v(20,22),color,line);
+        d->AddLine(v(4,22),v(20,22),color,line);
+    } else if(kind==6) {
+        d->AddRect(v(3,9),v(21,18),color,2*u,0,line);
+        d->AddLine(v(5,9),v(8,4),color,line);
+        d->AddLine(v(8,4),v(17,4),color,line);
+        d->AddLine(v(17,4),v(20,9),color,line);
+        d->AddCircleFilled(v(7,13),1.3f*u,color,10);
+        d->AddCircleFilled(v(17,13),1.3f*u,color,10);
+        d->AddLine(v(6,18),v(6,21),color,line);
+        d->AddLine(v(18,18),v(18,21),color,line);
+    } else if(kind==7) {
+        const ImVec2 corners[]{v(3,16),v(17,3),v(22,8),v(8,21)};
+        d->AddPolyline(corners,4,color,ImDrawFlags_Closed,line);
+        for(int i=0;i<3;++i) {
+            const float offset=4.f*i;
+            d->AddLine(v(9+offset,12-offset),v(11+offset,14-offset),color,line);
+        }
+    } else if(kind==8) {
+        d->AddLine(v(3,19),v(9,4),color,line);
+        d->AddLine(v(9,4),v(15,19),color,line);
+        d->AddLine(v(6,13),v(12,13),color,line);
+        d->AddCircle(v(19,15),4*u,color,16,line);
+        d->AddLine(v(23,11),v(23,19),color,line);
+    } else if(kind==10) {
+        const ImVec2 corners[]{v(12,2),v(21,7),v(21,17),v(12,22),v(3,17),v(3,7)};
+        d->AddPolyline(corners,6,color,ImDrawFlags_Closed,line);
+        d->AddLine(v(3,7),v(12,12),color,line);
+        d->AddLine(v(21,7),v(12,12),color,line);
+        d->AddLine(v(12,12),v(12,22),color,line);
+    } else if(kind==9) {
+        for(int row=0;row<2;++row) for(int column=0;column<2;++column) {
+            const float x=3.f+11.f*column,y=3.f+11.f*row;
+            d->AddRect(v(x,y),v(x+7,y+7),color,1.5f*u,0,line);
+        }
+    } else {
         d->AddCircle(v(12,12),6*u,color,16,line*1.6f);
         d->AddCircle(v(12,12),2*u,color,12,line);
         for(int i=0;i<8;++i) {
@@ -165,7 +221,7 @@ static void Icon(ImDrawList* d, ImVec2 p, float size, int kind, ImU32 color) {
     }
 }
 static int NavIconIdx(int page) {
-    return page==0?0:page==1?1:page==2?2:(page==3 || page==5)?3:4;
+    return page==0?0:page==1?1:page==2?2:page==3?3:page==5?9:4;
 }
 template<class First, class Second> static void ControlColumns(First first, Second second) {
     if (ImGui::GetContentRegionAvail().x < S(490)) {
@@ -185,63 +241,58 @@ template<class First, class Second> static void ControlColumns(First first, Seco
 }
 template<class Render> static void ControlCard(const char* title, Render render) {
     ImGui::PushID(title);
-    auto* draw = ImGui::GetWindowDrawList();
-    ImDrawListSplitter layers;
-    layers.Split(draw, 2);
-    layers.SetCurrentChannel(draw, 1);
-    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, V(9, 8));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, V(7, 3));
-    const bool visible = ImGui::BeginTable("##card", 1,
-        ImGuiTableFlags_PadOuterX | ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings);
-    if (visible) {
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding,V(0,3));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,V(7,4));
+    if(ImGui::BeginTable("##card",1,
+        ImGuiTableFlags_PadOuterX|ImGuiTableFlags_SizingStretchSame|ImGuiTableFlags_NoSavedSettings)) {
         ImGui::TableNextColumn();
-        Text(draw, ImGui::GetCursorScreenPos(), 12, Ink(), title, 0, true);
-        ImGui::Dummy(V(1, 17));
+        Text(ImGui::GetWindowDrawList(),ImGui::GetCursorScreenPos(),12,Muted(),title,0,true);
+        ImGui::Dummy(V(1,20));
         render();
         ImGui::EndTable();
     }
     ImGui::PopStyleVar(2);
-    layers.SetCurrentChannel(draw, 0);
-    if (visible) {
-        const auto lo = ImGui::GetItemRectMin();
-        const auto hi = ImGui::GetItemRectMax();
-        draw->AddRectFilled(lo, hi, IM_COL32(15, 19, 25, 190), S(9));
-        draw->AddRect(lo, hi, IM_COL32(174, 196, 230, 28), S(9));
-    }
-    layers.Merge(draw);
-    ImGui::Dummy(V(0, 3));
+    ImGui::Dummy(V(0,5));
     ImGui::PopID();
 }
-static bool Toggle(const char* label,bool* value) {
+static bool Toggle(const char* label,bool* value,int icon=2,bool detailed=true) {
     ImGui::PushID(label);
     const auto p=ImGui::GetCursorScreenPos();
     const float width=ImGui::GetContentRegionAvail().x;
-    const bool pressed=Tap("##toggle",ImVec2(width,S(26)));
+    const char* description=detailed?Description(label):"";
+    const float height=detailed?38.f:28.f;
+    const bool pressed=Tap("##toggle",ImVec2(width,S(height)));
     if(pressed) *value=!*value;
-    if (ImGui::IsItemVisible()) {
-        auto* draw = ImGui::GetWindowDrawList();
-        const auto boxMin = Add(p, V(0, 6));
-        const auto boxMax = Add(boxMin, V(14, 14));
-        draw->AddRectFilled(boxMin, boxMax, *value ? ImGui::GetColorU32(ImGuiCol_CheckMark) :
-            ImGui::GetColorU32(ImVec4(.71f, .78f, .89f, .1f)), S(3));
-        if (*value) ImGui::RenderCheckMark(draw, Add(boxMin, V(3, 2.5f)),
-            ImGui::GetColorU32(ImVec4(.08f, .12f, .19f, 1.f)), S(8));
-        else draw->AddRect(boxMin, boxMax, ImGui::GetColorU32(ImVec4(.71f, .78f, .89f, .28f)), S(3));
-        draw->PushClipRect(p, Add(p, ImVec2(width, S(26))), true);
-        const auto ink = ImGui::GetColorU32(*value ? Ink() : Muted());
-        Text(draw, Add(p, V(22, 5)), 14, ink, label);
+    if(ImGui::IsItemVisible()) {
+        auto* draw=ImGui::GetWindowDrawList();
+        const auto rowEnd=Add(p,ImVec2(width,S(height)));
+        const auto track=Add(p,ImVec2(width-S(44),S((height-20)*.5f)));
+        const float light=ImGui::IsItemHovered()?.015f:0;
+        if(detailed)
+            clay::Soft(draw,p,rowEnd,S(11),ImVec4(.17f+light,.165f+light,.215f+light,1.f),.7f);
+        Icon(draw,Add(p,V(12,(height-18)*.5f)),S(18),icon,ImGui::GetColorU32(Muted()));
+        const auto accent=ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+        const ImVec4 tint=*value?ImVec4(accent.x*.43f,accent.y*.43f,accent.z*.43f,1.f):
+            ImVec4(.085f,.08f,.115f,1.f);
+        clay::Soft(draw,track,Add(track,V(34,20)),S(10),tint,-.8f);
+        const ImVec2 thumb=Add(track,V(*value?25:9,10));
+        const ImVec4 thumbTint=*value?ImVec4(.80f,.71f,.95f,1.f):ImVec4(.48f,.47f,.55f,1.f);
+        clay::Soft(draw,Add(thumb,V(-7.5f,-7.5f)),Add(thumb,V(7.5f,7.5f)),S(7.5f),thumbTint,1.2f);
+        draw->PushClipRect(Add(p,V(39,0)),Add(track,V(-7,29)),true);
+        Text(draw,Add(p,V(40,description[0]?5:(height-14)*.5f)),14,ImGui::GetColorU32(Ink()),label);
+        if(description[0]) Text(draw,Add(p,V(40,22)),11,ImGui::GetColorU32(Muted()),description);
         draw->PopClipRect();
     }
-    if(ImGui::IsItemHovered() && Description(label)[0]) ImGui::SetTooltip("%s",Description(label));
+    if(ImGui::IsItemHovered() && description[0]) ImGui::SetTooltip("%s",description);
     ImGui::PopID();return pressed;
 }
 static bool Slider(const char* label,float* value,float low,float high,const char* format="%.1f") {
     ImGui::PushID(label);
     const auto p=ImGui::GetCursorScreenPos();const float width=ImGui::GetContentRegionAvail().x;
-    Text(ImGui::GetWindowDrawList(),p,13,Muted(),label);
+    Text(ImGui::GetWindowDrawList(),p,13,ImGui::GetColorU32(Muted()),label);
     char number[64];std::snprintf(number,sizeof(number),format,*value);
     const auto measured=BodyFont->CalcTextSizeA(S(13),FLT_MAX,0,number);
-    Text(ImGui::GetWindowDrawList(),ImVec2(p.x+width-measured.x,p.y),13,Ink(),number);
+    Text(ImGui::GetWindowDrawList(),ImVec2(p.x+width-measured.x,p.y),13,ImGui::GetColorU32(Ink()),number);
     ImGui::SetCursorScreenPos(Add(p,V(0,18)));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,V(0,4));
     ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(0,0,0,0));
@@ -259,11 +310,17 @@ static bool Slider(const char* label,float* value,float low,float high,const cha
     }
     const auto lo=ImGui::GetItemRectMin(),hi=ImGui::GetItemRectMax();
     const float y=(lo.y+hi.y)*.5f;
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(lo.x,y-S(2)),ImVec2(hi.x,y+S(2)),ImGui::GetColorU32(ImVec4(.9f,.94f,1.f,.15f)),S(2));
+    auto* draw=ImGui::GetWindowDrawList();
+    const float start=lo.x+S(7),end=std::max(start,hi.x-S(7));
+    clay::Soft(draw,ImVec2(start,y-S(3)),ImVec2(end,y+S(3)),S(3),ImVec4(.08f,.075f,.11f,1.f),-.7f);
     const float fraction=high>low?Clamp((*value-low)/(high-low),0,1):0;
-    if (fraction>0) ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(lo.x,y-S(2)),ImVec2(lo.x+(hi.x-lo.x)*fraction,y+S(2)),ImGui::GetColorU32(ImGuiCol_CheckMark),S(2));
+    const float knobX=start+(end-start)*fraction;
+    if(fraction>0) draw->AddRectFilled(ImVec2(start,y-S(1.5f)),ImVec2(knobX,y+S(1.5f)),
+        ImGui::GetColorU32(ImGuiCol_CheckMark),S(1.5f));
+    clay::Soft(draw,ImVec2(knobX-S(6),y-S(6)),ImVec2(knobX+S(6),y+S(6)),S(6),
+        ImVec4(.77f,.67f,.92f,1.f),1.2f);
     ImGui::PopStyleColor(6);ImGui::PopStyleVar();
-    ImGui::SetCursorScreenPos(p);ImGui::Dummy(ImVec2(width,S(43)));
+    ImGui::SetCursorScreenPos(p);ImGui::Dummy(ImVec2(width,S(40)));
     ImGui::PopID();return changed;
 }
 template<class Enum> static void Choice(const char* label,Enum& value,const char* const* items,int count,
@@ -271,25 +328,35 @@ template<class Enum> static void Choice(const char* label,Enum& value,const char
     if(!items || count<=0) return;
     ImGui::PushID(label);
     const auto p=ImGui::GetCursorScreenPos();
-    Text(ImGui::GetWindowDrawList(),p,13,Muted(),label);
-    ImGui::Dummy(V(0,18));
-    const float width=std::max(1.f,ImGui::GetContentRegionAvail().x);
+    const float available=std::max(1.f,ImGui::GetContentRegionAvail().x);
+    const bool inlineRow=available>=S(320);
+    if(inlineRow) {
+        auto* draw=ImGui::GetWindowDrawList();
+        Text(draw,Add(p,V(0,7)),13,ImGui::GetColorU32(Muted()),label);
+        ImGui::SetCursorScreenPos(Add(p,ImVec2(available*.53f,0)));
+    } else {
+        Text(ImGui::GetWindowDrawList(),p,13,ImGui::GetColorU32(Muted()),label);
+        ImGui::Dummy(V(0,18));
+    }
+    const float width=inlineRow?available*.47f:available;
     const int selected=static_cast<int>(value);
     const auto at=ImGui::GetCursorScreenPos();
-    const ImVec2 bounds(width,S(32));
+    const ImVec2 bounds(width,S(28));
     if(Tap("##value",bounds)) ImGui::OpenPopup("##choices");
     const bool hovered=ImGui::IsItemHovered();
     const bool open=ImGui::IsPopupOpen("##choices");
     auto* draw=ImGui::GetWindowDrawList();
     if(ImGui::IsItemVisible()) {
-        draw->AddRectFilled(at,Add(at,bounds),hovered||open?IM_COL32(38,42,50,255):IM_COL32(25,29,36,255),S(7));
-        draw->AddRect(at,Add(at,bounds),open?Accent():IM_COL32(140,150,165,75),S(7));
-        draw->PushClipRect(Add(at,V(6,0)),ImVec2(at.x+width-S(22),at.y+bounds.y),true);
-        Text(draw,Add(at,V(8,8)),14,Ink(),preview?preview:selected>=0&&selected<count?items[selected]:"Select");
+        const float light=hovered||open?.018f:0;
+        clay::Soft(draw,at,Add(at,bounds),S(9),
+            ImVec4(.10f+light,.095f+light,.14f+light,1.f),-.8f);
+        draw->PushClipRect(Add(at,V(8,0)),ImVec2(at.x+width-S(24),at.y+bounds.y),true);
+        Text(draw,Add(at,V(10,7)),13,ImGui::GetColorU32(Ink()),
+            preview?preview:selected>=0&&selected<count?items[selected]:"Select");
         draw->PopClipRect();
         const ImVec2 center(at.x+width-S(12),at.y+bounds.y*.5f);
-        draw->AddLine(Add(center,V(-3,-2)),Add(center,V(0,2)),Muted(),S(1.3f));
-        draw->AddLine(Add(center,V(0,2)),Add(center,V(3,-2)),Muted(),S(1.3f));
+        draw->AddLine(Add(center,V(-3,-2)),Add(center,V(0,2)),ImGui::GetColorU32(Muted()),S(1.3f));
+        draw->AddLine(Add(center,V(0,2)),Add(center,V(3,-2)),ImGui::GetColorU32(Muted()),S(1.3f));
     }
     if(open) {
         const auto display=UsableDisplaySize();
@@ -330,6 +397,10 @@ template<class Enum> static void Choice(const char* label,Enum& value,const char
             ImGui::EndPopup();
         }
         ImGui::PopStyleVar(2);
+    }
+    if(inlineRow) {
+        ImGui::SetCursorScreenPos(p);
+        ImGui::Dummy(ImVec2(available,S(30)));
     }
     ImGui::PopID();
 }

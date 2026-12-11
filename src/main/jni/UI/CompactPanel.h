@@ -36,23 +36,6 @@ static void SwipeToOpen(ImVec2 display) {
     }
     ImGui::End();
 }
-static void VerticalBrand(ImDrawList* draw,ImVec2 pos,ImVec2 size,float rail) {
-    const auto data=ui_assets::Read();
-    const ImVec2 icon(pos.x+(rail-S(14))*.5f,pos.y+size.y-S(22));
-    if(!ui_assets::DrawBrandLogo(draw,icon,Add(icon,V(14,14)),S(3))) shai::Mark(draw,icon,S(14),Accent(235));
-    const auto& name=data->settings.brandLabel;
-    float fontSize=S(12);
-    auto measured=BodyFont->CalcTextSizeA(fontSize,FLT_MAX,0,name.c_str());
-    fontSize*=std::min(1.f,S(68)/std::max(1.f,measured.x));
-    measured=BodyFont->CalcTextSizeA(fontSize,FLT_MAX,0,name.c_str());
-    const ImVec2 origin(pos.x+rail*.5f,pos.y+size.y-S(30));
-    const int first=draw->VtxBuffer.Size;
-    draw->AddText(BodyFont,fontSize,origin,Accent(220),name.c_str());
-    for(int i=first;i<draw->VtxBuffer.Size;++i) {
-        auto& point=draw->VtxBuffer[i].pos;const auto delta=ImVec2(point.x-origin.x,point.y-origin.y);
-        point=ImVec2(origin.x+delta.y-measured.y*.5f,origin.y-delta.x);
-    }
-}
 static void MoveGrip(const char* id, ImVec2 at, ImVec2 bounds) {
     if (bounds.x <= 0 || bounds.y <= 0) return;
     static ImVec2 anchor;
@@ -64,13 +47,59 @@ static void MoveGrip(const char* id, ImVec2 at, ImVec2 bounds) {
         if(ImGui::IsMousePosValid()) CompactPosition=Add(anchor,io.MousePos-io.MouseClickedPos[0]);
     }
 }
+static void PanelSurface(ImDrawList* draw,ImVec2 lo,ImVec2 hi,float radius) {
+    draw->PushClipRectFullScreen();
+    for(int layer=8;layer>0;--layer) {
+        const float spread=S(layer);
+        const ImVec2 shadowLo(lo.x-spread,lo.y-spread+S(5));
+        const ImVec2 shadowHi(hi.x+spread,hi.y+spread+S(5));
+        draw->AddRectFilled(shadowLo,shadowHi,IM_COL32(4,5,10,5),radius+spread);
+    }
+    draw->PopClipRect();
+    clay::Frosted(draw,lo,hi,radius,.56f);
+    draw->AddRect(Add(lo,V(1,1)),Add(hi,V(-1,-1)),IM_COL32(239,235,255,18),radius-S(1),0,S(1));
+}
+static void PageGlyph(ImDrawList* draw,ImVec2 center,float side,int page,ImU32 color) {
+    if(page==6) DrawHomeIcon(draw,center,side,color,IM_COL32(44,30,60,255));
+    else Icon(draw,ImVec2(center.x-side*.5f,center.y-side*.5f),side,NavIconIdx(page),color);
+}
+static void StatusRail(ImDrawList* draw,ImVec2 lo,ImVec2 size) {
+    const auto hi=Add(lo,size);
+    PanelSurface(draw,lo,hi,S(22));
+    const ImVec2 logo=Add(lo,V(24,20));
+    if(!ui_assets::DrawBrandLogo(draw,logo,Add(logo,V(28,28)),S(7)))
+        shai::Mark(draw,logo,S(28),shai::wordmarkPurple);
+    const ImVec2 metricSize=V(54,62);
+    char value[24];
+    const ImVec2 fpsAt=Add(lo,V(11,68));
+    clay::Soft(draw,fpsAt,Add(fpsAt,metricSize),S(13),ImVec4(.17f,.17f,.21f,1.f),.45f);
+    Text(draw,Add(fpsAt,V(10,10)),10,Muted(),"FPS");
+    std::snprintf(value,sizeof(value),"%.0f",ImGui::GetIO().Framerate);
+    Text(draw,Add(fpsAt,V(10,29)),18,Ink(),value,0,true);
+    const ImVec2 timingAt=Add(lo,V(11,143));
+    clay::Soft(draw,timingAt,Add(timingAt,metricSize),S(13),ImVec4(.17f,.17f,.21f,1.f),.45f);
+    Text(draw,Add(timingAt,V(9,10)),10,Muted(),"FRAME");
+    std::snprintf(value,sizeof(value),"%.1f ms",1000.f/std::max(1.f,ImGui::GetIO().Framerate));
+    const float valueWidth=TitleFont->CalcTextSizeA(S(13),FLT_MAX,0,value).x;
+    const float valueSize=S(13)*std::min(1.f,(metricSize.x-S(12))/std::max(1.f,valueWidth));
+    const float fittedWidth=TitleFont->CalcTextSizeA(valueSize,FLT_MAX,0,value).x;
+    draw->AddText(TitleFont,valueSize,Add(timingAt,ImVec2((metricSize.x-fittedWidth)*.5f,S(31))),Ink(),value);
+
+}
 static void CompactPanel() {
     const auto display=UsableDisplaySize();
-    const ImVec2 size(std::min(S(704),display.x-S(20)),std::min(S(440),display.y-S(20)));
+    const bool wide=display.x>=S(900);
+    const bool expandedHeader=display.x>=S(650);
+    const float outerWidth=wide?S(76):S(48);
+    const float mainOffset=outerWidth+S(wide?24:12);
+    const float statusWidth=wide?S(104):0;
+    const ImVec2 size(std::min(S(792),display.x-S(20)),std::min(S(428),display.y-S(20)));
     const bool displayChanged=CompactContext!=ImGui::GetCurrentContext() || CompactDisplay.x!=display.x || CompactDisplay.y!=display.y;
     if(CompactPosition.x<0 || displayChanged) {
-        CompactPosition=ImVec2((display.x-size.x)*.5f,(display.y-size.y)*.5f);CompactDisplay=display;
-        CompactContext=ImGui::GetCurrentContext();RestoreLift={};CompactRevealStart=-1;
+        CompactPosition=ImVec2((display.x-size.x)*.5f+(wide?S(10):0),std::max(0.f,(display.y-size.y)*.5f-S(6)));
+        CompactDisplay=display;
+        CompactContext=ImGui::GetCurrentContext();
+        RestoreLift={};CompactRevealStart=-1;
         if(displayChanged && GImGui->ActiveIdWindow && std::strcmp(GImGui->ActiveIdWindow->Name,"##shai_restore")==0)
             ImGui::ClearActiveID();
     }
@@ -86,45 +115,71 @@ static void CompactPanel() {
         if(remaining==0) CompactRevealStart=-1;
     }
     ImGui::SetNextWindowPos(panelPosition);ImGui::SetNextWindowSize(size);
-    ImGui::Begin("##shai_panel",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::Begin("##shai_panel",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoBackground|
+        ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::SetWindowFontScale(Scale);
-    const auto pos=ImGui::GetWindowPos();auto* draw=ImGui::GetWindowDrawList();
-    const float rail=S(44),header=S(34),pad=S(8);
-    clay::Frosted(draw,pos,Add(pos,size),S(13),.54f);
-    clay::Frosted(draw,pos,ImVec2(pos.x+rail,pos.y+size.y),S(13),.68f);
-    draw->AddLine(ImVec2(pos.x+rail,pos.y),ImVec2(pos.x+rail,pos.y+size.y),IM_COL32(220,230,255,28));
-    draw->AddLine(ImVec2(pos.x+rail,pos.y+header),ImVec2(pos.x+size.x,pos.y+header),IM_COL32(220,230,255,24));
-    const ImVec2 badge=Add(pos,V(6,4)),badgeSize=V(32,26);
-    shai::Logo(draw,badge,Add(badge,badgeSize),S(6));
-    MoveGrip("##move_panel",pos,ImVec2(rail,header));
-    const int order[]{6,0,1,2,3,5,4};
-    const float row=Clamp((size.y-header-S(90))/7.f,S(6),S(39));
-    for(int i=0;i<7;++i) {
-        const int page=order[i];const ImVec2 at(pos.x+S(5),pos.y+header+S(5)+i*row),bounds(S(34),row-S(3));
+    const auto pos=ImGui::GetWindowPos();
+    auto* draw=ImGui::GetWindowDrawList();
+    const float header=S(50);
+    const ImVec2 mainMin(pos.x+mainOffset,pos.y),mainMax(pos.x+size.x-statusWidth,pos.y+size.y);
+    PanelSurface(draw,mainMin,mainMax,S(22));
+    draw->AddLine(Add(mainMin,ImVec2(S(22),header)),ImVec2(mainMax.x-S(22),mainMin.y+header),
+        IM_COL32(230,225,244,25),S(1));
+    const float railInset=wide?S(24):S(8);
+    const ImVec2 railMin(pos.x,pos.y+railInset),railMax(pos.x+outerWidth,pos.y+size.y-railInset);
+    PanelSurface(draw,railMin,railMax,S(wide?22:17));
+    const int order[]{6,2,0,1,5,4,3};
+    const int railCount=7;
+    const float railTop=wide?S(20):S(14);
+    const float railBottom=wide?S(26):S(24);
+    const float railStep=std::min(S(wide?62:47),(railMax.y-railMin.y-railTop-railBottom)/railCount);
+    const float railButton=std::min(S(wide?44:32),railStep-S(6));
+    for(int i=0;i<railCount;++i) {
+        const int page=order[i];
+        const ImVec2 at(railMin.x+(outerWidth-railButton)*.5f,railMin.y+railTop+i*railStep);
         ImGui::SetCursorScreenPos(at);ImGui::PushID(page);
-        if(Tap("##page",bounds)) {Page=page;ResetGestures();}
-        const bool hovered=ImGui::IsItemHovered();
-        if(Page==page || hovered) draw->AddRectFilled(at,Add(at,bounds),Page==page?Accent():IM_COL32(225,235,255,18),S(7));
-        const auto color=Page==page?IM_COL32(20,22,30,255):Muted();
-        const ImVec2 icon(at.x+(bounds.x-S(18))*.5f,at.y+(bounds.y-S(18))*.5f);
-        if(page==6) DrawHomeIcon(draw,Add(icon,V(9,9)),S(17),color,Page==page?Accent():IM_COL32(30,35,45,255));
-        else Icon(draw,icon,S(18),NavIconIdx(page),color);
-        if(hovered) ImGui::SetTooltip("%s",Pages[page]);
+        if(Tap("##page",ImVec2(railButton,railButton))) {Page=page;ResetGestures();}
+        const bool active=page==Page;
+        const auto tint=active?ImVec4(.56f,.39f,.76f,1.f):
+            ImVec4(.18f,.18f,.22f,1.f);
+        clay::Soft(draw,at,Add(at,ImVec2(railButton,railButton)),S(12),tint,active?.8f:.45f);
+        PageGlyph(draw,Add(at,ImVec2(railButton*.5f,railButton*.5f)),S(wide?22:18),page,active?Ink():Muted());
+        if(ImGui::IsItemHovered()) ImGui::SetTooltip("%s",Pages[page]);
         ImGui::PopID();
     }
-    const float gripTop=header+S(5)+7*row;
-    MoveGrip("##sidebar_grip",ImVec2(pos.x,pos.y+gripTop),ImVec2(rail,std::max(0.f,size.y-gripTop)));
-    VerticalBrand(draw,pos,size,rail);
-    Text(draw,ImVec2(pos.x+rail+pad,pos.y+S(8)),14,Ink(),Pages[Page],0,true);
-    ImGui::SetCursorScreenPos(ImVec2(pos.x+size.x-S(30),pos.y+S(3)));
-    if(Tap("##collapse",V(27,27))) {ContentVisible=false;CompactRevealStart=-1;RestoreLift={};}
-    const auto x=ImVec2(pos.x+size.x-S(17),pos.y+S(16));
-    draw->AddLine(Add(x,V(-3,-3)),Add(x,V(3,3)),Muted(),S(1.3f));
-    draw->AddLine(Add(x,V(-3,3)),Add(x,V(3,-3)),Muted(),S(1.3f));
-    ImGui::SetCursorScreenPos(ImVec2(pos.x+rail+pad,pos.y+header+pad));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,V(3,3));
+    const float gripY=railMin.y+railTop+railCount*railStep;
+    MoveGrip("##sidebar_grip",ImVec2(railMin.x,gripY),ImVec2(outerWidth,std::max(S(8),railMax.y-gripY)));
+    MoveGrip("##move_header",mainMin,ImVec2(mainMax.x-mainMin.x-S(76),header));
+    const ImVec2 brand=Add(mainMin,V(expandedHeader?21:13,13));
+    const float markSide=S(24);
+    if(!ui_assets::DrawLogo(draw,brand,Add(brand,ImVec2(markSide,markSide)),S(5)))
+        shai::Mark(draw,brand,markSide,Accent());
+    const auto brandText=Add(brand,V(34,0));
+    const float brandRoom=mainMax.x-S(94)-brandText.x;
+    const float brandWidth=TitleFont->CalcTextSizeA(S(21),FLT_MAX,0,shai::name).x;
+    const float brandSize=S(21)*std::min(1.f,brandRoom/std::max(1.f,brandWidth));
+    shai::Wordmark(draw,brandText,TitleFont,brandSize,Ink(),shai::wordmarkPurple);
+    for(int i=0;i<2;++i) {
+        const ImVec2 at(mainMax.x-S(84)+i*S(38),mainMin.y+S(11));
+        ImGui::SetCursorScreenPos(at);
+        if(Tap(i==0?"##minimize":"##collapse",V(29,29))) {
+            ContentVisible=false;CompactRevealStart=-1;RestoreLift={};
+        }
+        clay::Soft(draw,at,Add(at,V(29,29)),S(10),ImVec4(.19f,.19f,.23f,1.f),
+            ImGui::IsItemActive()?-.5f:.6f);
+        const auto center=Add(at,V(14.5f,14.5f));
+        if(i==0) draw->AddLine(Add(center,V(-5,0)),Add(center,V(5,0)),Ink(),S(1.3f));
+        else {
+            draw->AddLine(Add(center,V(-4,-4)),Add(center,V(4,4)),Ink(),S(1.3f));
+            draw->AddLine(Add(center,V(-4,4)),Add(center,V(4,-4)),Ink(),S(1.3f));
+        }
+    }
+    if(wide) StatusRail(draw,ImVec2(mainMax.x+S(28),mainMin.y+S(20)),V(76,228));
+    const float pad=S(expandedHeader?22:12);
+    ImGui::SetCursorScreenPos(ImVec2(mainMin.x+pad,mainMin.y+header+S(12)));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
     ImGui::PushID(Page);
-    ImGui::BeginChild("##compact_content",ImVec2(size.x-rail-pad*2,size.y-header-pad*2),false,
+    ImGui::BeginChild("##compact_content",ImVec2(mainMax.x-mainMin.x-pad*2,size.y-header-S(24)),false,
         ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_AlwaysUseWindowPadding);
     DrawPage();
     ImGui::EndChild();ImGui::PopID();ImGui::PopStyleVar();

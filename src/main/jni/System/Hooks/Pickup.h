@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../Trigger/NativeProfile.h"
+#include "../NativeProfile.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -109,7 +109,7 @@ inline void Invoke(void* manager, Options options, Original original) {
     original();
 }
 
-using PhantomTrigger::NativeProfileDetail::CodeCheck;
+using native_profile::CodeCheck;
 inline constexpr std::array<CodeCheck, 10> profile{{
     {"Pickup update differs", 0x64E8970, {0xff,0x83,0x00,0xd1,0xfe,0x4f,0x01,0xa9,0xf3,0x03,0x00,0xaa,0xc0,0x93,0x9e,0x52}},
     {"Pickup list differs", 0x64ECD2C, {0xff,0x83,0x05,0xd1,0xef,0x3b,0x0c,0x6d,0xed,0x33,0x0d,0x6d,0xeb,0x2b,0x0e,0x6d}},
@@ -172,7 +172,7 @@ inline bool Install(std::uintptr_t base, Hook hook) {
     if (available.load(std::memory_order_acquire)) return true;
     if (!base || (library && library != base)) return false;
     const char* failure = nullptr;
-    if (!PhantomTrigger::NativeProfileDetail::ValidateEntrypoints(
+    if (!native_profile::ValidateEntrypoints(
             base, profile.data() + installedHooks, profile.size() - installedHooks, failure)) return false;
     library = base;
     void* replacements[]{reinterpret_cast<void*>(Nearby), reinterpret_cast<void*>(Refresh), reinterpret_cast<void*>(Interval)};

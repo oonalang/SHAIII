@@ -1,6 +1,5 @@
 #include "../src/main/jni/System/Hooks/Hitbox.h"
 #include "../src/main/jni/System/Hooks/HitboxProfile.h"
-#include "../src/main/jni/Trigger/NativeDriver.h"
 #include <cassert>
 #include <cstdio>
 #include <link.h>
@@ -49,11 +48,6 @@ void Hook(void* address,void* replacement,void** original) {
 }
 extern "C" int dl_iterate_phdr(int(*callback)(dl_phdr_info*,std::size_t,void*),void* context) {
     return loaderReady?callback(&loaded,sizeof(loaded),context):0;
-}
-namespace PhantomTrigger {
-bool InstallNativeDriver(std::uintptr_t) noexcept {return false;}
-void NativeDriverFailure() noexcept {}
-void NativeDriverPending() noexcept {}
 }
 int main(int argc,char** argv) {
     Module module;

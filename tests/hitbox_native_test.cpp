@@ -1,5 +1,4 @@
 #include "../src/main/jni/System/Hooks/Hitbox.cpp"
-#include "../src/main/jni/Trigger/NativeDriver.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -289,11 +288,6 @@ void PrimitiveReentry() {
 }
 
 extern "C" int dl_iterate_phdr(int(*)(dl_phdr_info*,std::size_t,void*),void*) {return 0;}
-namespace PhantomTrigger {
-bool InstallNativeDriver(std::uintptr_t) noexcept {return false;}
-void NativeDriverFailure() noexcept {}
-void NativeDriverPending() noexcept {}
-}
 
 int main() {
     NearMissAndPriority();InvalidParentsAndUnselectedRegions();ScopeGating();PrimitiveReentry();SphereSizingAndHeadGroups();ObbSizingAndHeadGroups();NestedSphereIsNotScaledTwice();

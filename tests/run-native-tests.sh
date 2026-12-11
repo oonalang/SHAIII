@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+test_binary=$(mktemp "${TMPDIR:-/tmp}/shai-native-tests.XXXXXX")
+trap 'rm -f "$test_binary"' EXIT HUP INT TERM
+
+run_test() {
+    suite_name=$1
+    shift
+    "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -pedantic \
+        -fsanitize=address,undefined -fno-omit-frame-pointer \
+        "$@" -o "$test_binary"
+
+    ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}" "$test_binary"
+    printf '%s passed\n' "$suite_name"
+}
+
+run_test 'Crosshair appearance' "$project_dir/tests/crosshair_style_test.cpp"
+run_test 'Shared native profile' \
+    -D__ANDROID__ -D__aarch64__ -Wl,--wrap=open \
+    "$project_dir/tests/native_profile_tests.cpp" \
+    "$project_dir/src/main/jni/System/NativeProfile.cpp"

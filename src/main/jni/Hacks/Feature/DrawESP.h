@@ -1,4 +1,3 @@
-#include "../../Trigger/NativeDriver.h"
 #include "EspSnapshot.h"
 #include "EspHealthBars.h"
 #pragma once
@@ -186,7 +185,6 @@ void WeaponFireComponent_Instant_CreateBulletLine(uintptr_t thiz,Vector3 startPo
     if(Config.Aim.AimSilent && AimDirection(local,direction)) dir=direction;
     if(oWeaponFireComponent_Instant_CreateBulletLine) {
         oWeaponFireComponent_Instant_CreateBulletLine(thiz,startPos,dir,isDualFire);
-        PhantomTrigger::NotifyNativeShot(thiz);
     }
 }
 
@@ -197,7 +195,6 @@ void CreateBulletProjectile(void* thiz,Vector3 startPos,Vector3 dir,void* weapon
     if(Config.Aim.AimSilent && AimDirection(local,direction)) dir=direction;
     if(oCreateBulletProjectile) {
         oCreateBulletProjectile(thiz,startPos,dir,weaponImpact,itemID,flySmokeAssetID,enableVirtualStartPos,virtualStartPos);
-        PhantomTrigger::NotifyNativeShot(reinterpret_cast<uintptr_t>(thiz));
     }
 }
 

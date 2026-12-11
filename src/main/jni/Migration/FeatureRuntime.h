@@ -1,8 +1,6 @@
 #pragma once
 #include "AccessBridge.h"
-#include "../Trigger/NativeProfile.h"
-#include "../Trigger/NativeDriver.h"
-#include "../Trigger/TriggerRuntime.h"
+#include "../System/NativeProfile.h"
 #include "../System/Hooks/Pickup.h"
 #include "../System/Hooks/SlideFatigue.h"
 #include "../System/Hooks/Hitbox.h"
@@ -33,7 +31,7 @@ inline void Start(std::uintptr_t base) {
         for (unsigned i = 0; i < 80 && authorized.load(); ++i) {
             if (!utilitiesReady.load()) {
                 const char* failure = nullptr;
-                if (PhantomTrigger::NativeProfileDetail::ValidateEntrypoints(base,
+                if (native_profile::ValidateEntrypoints(base,
                     pickup::profile.data(), pickup::profile.size(), failure)) {
                     if (!originalSprintDelay)
                         install(reinterpret_cast<void*>(base + 0x54C9924),
@@ -49,8 +47,7 @@ inline void Start(std::uintptr_t base) {
             hitbox::Install(base, install);
             const bool launcherReady = launcher_tracking::Install(base);
             const bool recoveryReady = recovery_timing::Install(base);
-            const bool triggerReady = PhantomTrigger::InitializeNativeTrigger(base);
-            if (triggerReady && utilitiesReady.load() && slide_fatigue::available.load() &&
+            if (utilitiesReady.load() && slide_fatigue::available.load() &&
                 pickup::available.load() && hitbox::available.load() && !hitbox::NeedsProbe() &&
                 (!launcher_tracking::Read().enabled || launcherReady) &&
                 (!recovery_timing::Requested() || recoveryReady)) break;

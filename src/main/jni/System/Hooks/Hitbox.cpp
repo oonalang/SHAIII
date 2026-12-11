@@ -1,7 +1,7 @@
 #include "Hitbox.h"
 #include "../../Security/Access.h"
 #include "HitboxProfile.h"
-#include "../../Trigger/NativeProfile.h"
+#include "../NativeProfile.h"
 #include <mutex>
 
 #if defined(__ANDROID__) && defined(__aarch64__) && !defined(STUDIO_STANDALONE_PREVIEW)
@@ -157,13 +157,13 @@ bool Install(std::uintptr_t base, HookInstaller hook) noexcept {
     if (!base || !hook) return false;
     if (available.load()) {UpgradeObb(base,hook);UpgradeSphere(base,hook);return true;}
     if (!base || !hook || status.load() == Status::HookFailed || status.load() == Status::Unsupported) return false;
-    std::array<PhantomTrigger::NativeProfileDetail::CodeCheck, std::size(anchors)> checks{};
+    std::array<native_profile::CodeCheck, std::size(anchors)> checks{};
     for (std::size_t i = 0; i < checks.size(); ++i)
         checks[i] = {"Hitbox game profile differs", anchors[i].rva, anchors[i].bytes};
-    using ValidationResult = PhantomTrigger::NativeProfileDetail::ValidationResult;
+    using ValidationResult = native_profile::ValidationResult;
     struct Validation {
         std::uintptr_t base;
-        const PhantomTrigger::NativeProfileDetail::CodeCheck* checks;
+        const native_profile::CodeCheck* checks;
         std::size_t count;
         ValidationResult result = ValidationResult::ModuleUnavailable;
     } validation{base, checks.data(), checks.size()};
@@ -173,7 +173,7 @@ bool Install(std::uintptr_t base, HookInstaller hook) noexcept {
         const auto* slash = std::strrchr(module->dlpi_name, '/');
         if (std::strcmp(slash ? slash + 1 : module->dlpi_name, "libunity.so") != 0) return 0;
         const char* failure = nullptr;
-        requested.result = PhantomTrigger::NativeProfileDetail::ValidateModule(requested.base,
+        requested.result = native_profile::ValidateModule(requested.base,
             module->dlpi_phdr, module->dlpi_phnum, requested.checks, requested.count, failure);
         return 1;
     }, &validation);

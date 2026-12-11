@@ -38,7 +38,7 @@ int DobbyHook(void*, void*, void** original) {
     return hookCalls++ == failingHook ? -1 : 0;
 }
 #include "../src/main/jni/Hacks/Feature/KillDecorations.h"
-namespace PhantomTrigger::NativeProfileDetail {
+namespace native_profile {
 bool ValidateEntrypoints(std::uintptr_t, const CodeCheck*, std::size_t, const char*&) noexcept {
     return validProfile;
 }

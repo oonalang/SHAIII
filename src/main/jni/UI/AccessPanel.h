@@ -17,7 +17,9 @@ inline AccessActions DrawAccessPanel(char* key,std::size_t capacity,bool& rememb
         auto* draw=ImGui::GetWindowDrawList();
         clay::Frosted(draw,pos,Add(pos,size),S(12),.65f);
         shai::Logo(draw,Add(pos,V(22,22)),Add(pos,V(62,62)),S(9));
-        Text(draw,Add(pos,V(76,20)),26,Ink(),shai::name,0,true);
+        const float titleWidth=TitleFont->CalcTextSizeA(S(26),FLT_MAX,0,shai::name).x;
+        const float titleSize=S(26)*std::min(1.f,std::max(1.f,size.x-S(98))/titleWidth);
+        shai::Wordmark(draw,Add(pos,V(76,20)),TitleFont,titleSize,Ink(),shai::wordmarkPurple);
         Text(draw,Add(pos,V(76,51)),12,Muted(),"Sign in with your panel key.");
         draw->AddLine(Add(pos,V(22,86)),ImVec2(pos.x+size.x-S(22),pos.y+S(86)),IM_COL32(220,230,255,28));
         Text(draw,Add(pos,V(22,104)),12,Muted(),"LICENSE KEY");
@@ -35,13 +37,15 @@ inline AccessActions DrawAccessPanel(char* key,std::size_t capacity,bool& rememb
         ImGui::SameLine(0,S(10));
         actions.submit=Button(pending?"Signing in...":"Sign in",ImVec2(half,S(36)),true) || enter;
         ImGui::EndDisabled();
-        if(pending) Text(draw,Add(pos,V(22,264)),12,Muted(),"Verifying your SHAI session...");
+        if(pending) Text(draw,Add(pos,V(22,264)),12,Muted(),"Verifying your NIC X SHAI session...");
         else if(!error.empty() && error!="OK") {
             draw->PushClipRect(Add(pos,V(20,257)),ImVec2(pos.x+size.x-S(20),pos.y+size.y-S(15)),true);
             Text(draw,Add(pos,V(22,264)),12,IM_COL32(255,170,170,255),error.c_str(),width);
             draw->PopClipRect();
         } else Text(draw,Add(pos,V(22,264)),12,Muted(),"Your panel controls key access and expiry.",width);
-        Text(draw,Add(pos,V(22,316)),10,Muted(),"SHAI 1.1");
+        const auto footer=Add(pos,V(22,316));
+        const float brandWidth=shai::Wordmark(draw,footer,BodyFont,S(10),Ink(),shai::wordmarkPurple);
+        Text(draw,Add(footer,ImVec2(brandWidth+S(6),0)),10,Muted(),"1.1");
     }
     ImGui::End();return actions;
 }
