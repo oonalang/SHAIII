@@ -3,6 +3,7 @@ set -eu
 
 project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 native_dir="$project_dir/src/main/jni"
+python3 "$project_dir/tests/pixel_source_pages_test.py"
 output_dir=${1:-"${TMPDIR:-/tmp}/shai-pixel-preview"}
 jni_include=${JNI_INCLUDE_DIR:-"${JAVA_HOME:-/usr/lib/jvm/default-java}/include"}
 egl_include=${EGL_INCLUDE_DIR:-/usr/include}

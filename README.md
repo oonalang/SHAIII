@@ -64,13 +64,13 @@ New links take effect after the next successful refresh and media decode. Existi
 
 ## Pixel ImGui preview
 
-The Pixel dashboard uses the project's Dear ImGui renderer and Android touch bridge. The landscape menu centers the notebook sidebar, controls sheet, target preview, and profiles in a compact panel. In portrait, the panels stack in a scrollable area. Minimize the panel to leave a small **Menu** button in the upper-right corner. The illustrated header and status footer appear on sign-in.
+The Pixel dashboard uses the project's Dear ImGui renderer and Android touch bridge. The compact landscape menu uses the source tree's Home, Visuals, Movement, Aim, Memory, Skins, and Settings pages with their original control groups. In portrait, the panels stack in a scrollable area. Minimize the panel to leave a small **Menu** button in the upper-right corner. The illustrated header and status footer appear on sign-in.
 
 [Dashboard capture](docs/previews/pixel-landscape.png) · [Sign-in capture](docs/previews/pixel-sign-in.png)
 
 Choose **Use demo key** and then **Sign in** to open the offline preview. The **Reduce motion** switch skips the sign-in, dashboard, tab, and dialog transitions. Adjust the preference or sign out from Settings.
 
-The preview uses simulated controls and sample data. Profiles stay in memory for the app session. The Config panel imports and exports the selected profile through text and the device clipboard.
+The preview keeps control values in memory for its app session. Skins shows an empty catalog, and Recording controls are disabled in this build.
 
 Use SDK 29 and NDK 22.0.7026061 to build the standalone ARM64 preview APK.
 
@@ -84,7 +84,7 @@ On Linux, build and capture the same ImGui dashboard with Mesa EGL/GLES headers,
 JNI_INCLUDE_DIR="$JAVA_HOME/include" tools/capture-pixel-ui.sh /tmp/shai-pixel
 ```
 
-The capture checks sign-in, retry, dashboard transitions, reduced motion, clear screen margins, navigation, profiles, config, modals, and touch scrolling. It saves landscape and portrait PNGs.
+The capture compares the source page names, control labels, and slider ranges. It also checks sign-in, retry, dashboard transitions, reduced motion, clear screen margins, navigation, and touch scrolling. It saves landscape and portrait PNGs.
 
 ## Build
 

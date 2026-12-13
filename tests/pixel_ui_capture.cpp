@@ -9,7 +9,6 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -79,13 +78,6 @@ ImRect Item(const char* name) {
     return it->second;
 }
 
-ImRect DashboardItem(const char* name, const char* scope = nullptr) {
-    const auto* window = ImGui::FindWindowByName("SHAI Pixel##pixel-root");
-    assert(window);
-    const ImGuiID seed = scope ? ImHashStr(scope, 0, window->ID) : window->ID;
-    return itemBounds.at(ImHashStr(name, 0, seed));
-}
-
 void CheckClearMargins() {
     unsigned char backdrop[4]{}, top[4]{}, bottom[4]{}, right[4]{};
     glReadPixels(1, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, backdrop);
@@ -118,30 +110,6 @@ void Click(ImVec2 point, ImGuiMouseSource source = ImGuiMouseSource_Mouse) {
 
 void Click(const char* name) { Click(Item(name).GetCenter()); }
 
-std::string Export() {
-    Click("Export");
-    Click("Copy");
-    const char* text = ImGui::GetClipboardText();
-    assert(text);
-    std::string payload = text;
-    Click("Close");
-    return payload;
-}
-
-struct AimLine {
-    int target, enabled, fov;
-};
-
-AimLine ReadAim(const std::string& text) {
-    AimLine out{};
-    std::istringstream in(text);
-    std::string format;
-    int version, point, shoot, lock, smooth;
-    assert(in >> format >> version >> out.target >> point >> out.enabled >> shoot >> lock >> out.fov >> smooth);
-    assert(format == "SHAI-PIXEL" && version == 1);
-    return out;
-}
-
 void CheckAccess(const std::filesystem::path& folder) {
     Frames(20);
     Save(folder / "pixel-sign-in.ppm");
@@ -157,141 +125,145 @@ void CheckAccess(const std::filesystem::path& folder) {
     Frame();
     Click("Sign in");
     Frames(16);
-    assert(items.count("AIMBOT") == 0);
+    assert(items.count("Visuals") == 0);
     Save(folder / "pixel-sign-in-checking.ppm");
     Frames(25);
-    assert(items.count("AIMBOT") == 0);
+    assert(items.count("Visuals") == 0);
     Save(folder / "pixel-sign-in-retry.ppm");
     Click("Use demo key");
     Click("Sign in");
     Frames(37);
-    const float enteringY = Item("AIMBOT").Min.y;
+    const float enteringY = Item("Visuals").Min.y;
     Frames(18);
-    assert(enteringY - Item("AIMBOT").Min.y > 20);
+    assert(enteringY - Item("Visuals").Min.y > 20);
     assert(items.count("Sign in") == 0);
 }
 
+void OpenPage(const char* label) {
+    Click(label);
+    Frames(12);
+}
+
+const ImGuiWindow* ContentWindow() {
+    for (const auto* window : GImGui->Windows) {
+        if (window->Active && std::strstr(window->Name, "/##pixel-scroll_")) return window;
+    }
+    return nullptr;
+}
+
+ImRect Control(const char* card, const char* label, const char* name) {
+    const auto* window = ContentWindow();
+    assert(window);
+    const auto group = ImHashStr(card, 0, window->ID);
+    const auto field = ImHashStr(label, 0, group);
+    return itemBounds.at(ImHashStr(name, 0, field));
+}
+
 void CheckLandscape(const std::filesystem::path& folder) {
-    Frame();
-    Frame();
+    Frames(2);
     CheckClearMargins();
     const auto chrome = Item("Minimize dashboard");
     assert(chrome.Min.y > height * .10f && chrome.Max.x < width * .92f);
+    OpenPage("Visuals");
+    Item("Enable ESP");
+    Save(folder / "pixel-visuals.ppm");
+    OpenPage("Movement");
+    Item("No Crouch");
+    Save(folder / "pixel-movement.ppm");
+    assert(items.count("##range") != 0);
+    const auto expand = Item("Long slide").GetCenter();
+    Click(expand);
+    Control("Movement", "Slide range", "##range");
+    OpenPage("Aim");
+    Item("Triggerbot");
+    Item("Aimlock");
+    assert(items.count("Enable Aimbot") == 0 && items.count("New Profile") == 0);
     Save(folder / "pixel-landscape.ppm");
-    const auto baseline = Export();
-    assert(ReadAim(baseline).fov == 120);
-    const char* pages[]{"VISUALS", "PLAYER", "MOVEMENT", "MISC", "SETTINGS", "AIMBOT"};
-    const char* widgets[]{"Bounding Box", "Silhouette", "Path", "Mascot", "Preview Grid", "Enable Aimbot"};
-    for (int i = 0; i < 6; ++i) {
-        Click(pages[i]);
-        Item(widgets[i]);
-    }
-    Click("Enable Aimbot");
-    const auto fov = DashboardItem("##slider", "FOV");
-    Click(ImVec2(fov.Min.x + fov.GetWidth() * .84f, fov.GetCenter().y));
-    Click(DashboardItem("##target").GetCenter());
-    Click("Friendly");
-    const auto changed = ReadAim(Export());
-    assert(changed.enabled == 0 && changed.fov > 140 && changed.target == 2);
+    Click("Crosshair");
+    assert(items.count("Reset crosshair") != 0);
+    const auto chooser = Control("Triggerbot", "Crosshair style", "##choice");
+    Click(chooser.GetCenter());
+    Click("Cross");
+    Item("Crosshair adjustments");
+    Click("Reset crosshair");
+    Item("Crosshair");
+    Click("Crosshair");
 
-    Click("Import");
-    ImGui::SetClipboardText("invalid");
-    Click("Paste");
-    Click("Apply");
-    assert(items.count("Apply") != 0);
-    ImGui::SetClipboardText(baseline.c_str());
-    Click("Paste");
-    Click("Apply");
-    assert(Export() == baseline);
+    const auto target = Control("Assistance", "Target", "##choice");
+    Click(target.GetCenter());
+    Click("Chest");
+    const auto fov = Control("Assistance", "Field of view", "##range");
+    Click(ImVec2(fov.Min.x + fov.GetWidth() * .67f, fov.GetCenter().y));
 
-    Click("New Profile");
-    ImGui::GetIO().AddInputCharactersUTF8("Pixel test");
-    Frame();
-    Click("Save");
-    assert(items.count("Save") == 0);
-    assert(Export() == baseline);
-    Click("Profile options");
-    Click("Rename");
-    ImGui::GetIO().AddInputCharactersUTF8("Capture profile");
-    Frame();
-    Click("Save");
-    assert(items.count("Save") == 0);
-    Click("Profile options");
-    Click("Delete");
-    Click("Delete");
-    assert(Export() == baseline);
-
-    Click("Expand preview");
-    Save(folder / "pixel-expanded.ppm");
-    Click("Close");
+    OpenPage("Memory");
+    Item("No recoil");
+    Click("Adjustable Hitbox");
+    Control("Hitbox", "Hitbox Size", "##range");
+    OpenPage("Skins");
+    Item("KEYBOARD");
+    assert(!items.count("Auto Shoot"));
+    OpenPage("Settings");
+    Item("Equippable Blueprints");
+    Item("Maximum frame rate");
+    OpenPage("Home");
+    Click("About");
+    Click("Build details");
+    assert(items.count("Triggerbot") == 0);
+    OpenPage("Aim");
     Click("Minimize dashboard");
     Frames(18);
-    assert(items.count("Enable Aimbot") == 0);
-    assert(items.count("Minimize dashboard") == 0);
+    assert(items.count("Triggerbot") == 0 && items.count("Minimize dashboard") == 0);
     const auto launcher = Item("Open dashboard");
     assert(launcher.Min.x > width * .85f && launcher.GetHeight() < height * .08f);
     CheckClearMargins();
     Save(folder / "pixel-minimized.ppm");
     Click("Open dashboard");
     Frames(18);
-    Item("Enable Aimbot");
+    Item("Triggerbot");
 }
 
-void CheckPortrait(const std::filesystem::path& folder, const std::string& baseline) {
-    width = 480; height = 840;
-    Frame();
-    Frame();
+void CheckPortrait(const std::filesystem::path& folder) {
+    width = 480;
+    height = 840;
+    Frames(2);
     CheckClearMargins();
     Save(folder / "pixel-portrait.ppm");
-    const ImGuiWindow* window = nullptr;
-    for (const auto* candidate : GImGui->Windows) {
-        if (candidate->Active && std::strstr(candidate->Name, "/##pixel-scroll_")) {
-            window = candidate;
-            break;
-        }
-    }
-    assert(window && window->ScrollMax.y > 200);
-    const auto toggle = Item("Enable Aimbot").GetCenter();
+    const auto* window = ContentWindow();
+    assert(window && window->ScrollMax.y > 85);
+    const auto toggle = Item("Triggerbot").GetCenter();
     Pointer(toggle, ImGuiMouseSource_TouchScreen);
     Button(true);
-    Pointer({toggle.x, toggle.y - 180}, ImGuiMouseSource_TouchScreen);
+    Pointer({toggle.x, toggle.y - 165}, ImGuiMouseSource_TouchScreen);
     Button(false);
     Frame();
-    assert(window->Scroll.y >= 175);
+    assert(window->Scroll.y >= 150);
 
-    const auto slider = Item("##slider").GetCenter();
-    Pointer({slider.x + 55, slider.y}, ImGuiMouseSource_TouchScreen);
-    Button(true);
-    Pointer({slider.x + 55, slider.y - 80}, ImGuiMouseSource_TouchScreen);
-    Button(false);
-    Frame();
-    assert(window->Scroll.y >= 250);
-
+    Pointer(window->InnerClipRect.GetCenter(), ImGuiMouseSource_Mouse);
     ImGui::GetIO().AddMouseWheelEvent(0, -50);
-    Frame();
-    Frame();
+    Frames(4);
     Save(folder / "pixel-portrait-scrolled.ppm");
-    assert(Export() == baseline);
+    const auto slider = Control("Assistance", "Field of view", "##range");
+    assert(window->InnerClipRect.Overlaps(slider));
 }
 
 void CheckReducedMotion() {
     width = 1280;
     height = 720;
     Frames(2);
-    Click("SETTINGS");
-    Frames(12);
-    Click("Motion on");
+    Click("Preview options");
+    Click("Reduce motion");
+    Click("Preview options");
     Click("Sign out");
     Click("Use demo key");
     Click("Sign in");
     Frames(37);
-    const auto position = Item("AIMBOT").Min.y;
+    const auto position = Item("Visuals").Min.y;
     Frames(4);
-    assert(Item("AIMBOT").Min.y == position);
+    assert(Item("Visuals").Min.y == position);
     Click("Minimize dashboard");
-    assert(items.count("Enable Aimbot") == 0);
+    assert(items.count("Visuals") == 0);
     Click("Open dashboard");
-    assert(items.count("Enable Aimbot") != 0);
+    assert(items.count("Visuals") != 0);
 }
 }
 
@@ -321,11 +293,11 @@ int main(int argc, char** argv) {
     width = 854; height = 480;
     Frame();
     Save(folder / "pixel-small-landscape.ppm");
-    CheckPortrait(folder, Export());
+    CheckPortrait(folder);
     CheckReducedMotion();
     Java_com_android_support_ImGuiView_nativeDestroy(nullptr, nullptr);
     eglDestroyContext(display, context);
     eglDestroySurface(display, surface);
     eglTerminate(display);
-    std::puts("Pixel ImGui sign-in, animation, navigation, profile, config and touch checks passed.");
+    std::puts("Pixel ImGui sign-in, source pages, animation, navigation and touch checks passed.");
 }
