@@ -13,12 +13,19 @@ import android.widget.TextView;
 /** Loads the production native library. The standalone ImGui preview is opt-in. */
 public class MainActivity extends Activity {
     private static final String REAL_LIBRARY = "whitecrowns";
+    private ImGuiView preview;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         try {
+            if (BuildConfig.PIXEL_PREVIEW) {
+                System.loadLibrary("studio_preview");
+                preview = new ImGuiView(this);
+                setContentView(preview);
+                return;
+            }
             System.loadLibrary(REAL_LIBRARY);
             TextView status = new TextView(this);
             status.setGravity(Gravity.CENTER);
@@ -48,9 +55,14 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (preview != null) preview.onResume();
     }
 
     @Override protected void onPause() {
+        if (preview != null) {
+            preview.releaseForPause();
+            preview.onPause();
+        }
         super.onPause();
     }
 }

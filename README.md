@@ -62,6 +62,28 @@ The tiny video tile uses a background-decoded 64×64 frame atlas over the entire
 
 New links take effect after the next successful refresh and media decode. Existing pixels are reused when their URL is unchanged; use a new URL or version query when replacing content at the same address. Publishing this repository does not upload PHP files to the hosting account.
 
+## Pixel ImGui preview
+
+The Pixel dashboard uses the project's Dear ImGui renderer and Android touch bridge. The landscape layout uses a notebook sidebar, a controls sheet, a target preview, and profiles. In portrait, the panels stack in a scrollable area.
+
+[Landscape capture](docs/previews/pixel-landscape.png)
+
+The preview uses simulated controls and sample data. Profiles stay in memory for the app session. The Config panel imports and exports the selected profile through text and the device clipboard.
+
+Use SDK 29 and NDK 22.0.7026061 to build the standalone ARM64 preview APK.
+
+```sh
+gradle -PpixelPreview=true assembleDebug
+```
+
+On Linux, build and capture the same ImGui dashboard with Mesa EGL/GLES headers, JDK JNI headers, a C++17 compiler, and Python Pillow.
+
+```sh
+JNI_INCLUDE_DIR="$JAVA_HOME/include" tools/capture-pixel-ui.sh /tmp/shai-pixel
+```
+
+The capture runs the navigation, profile, config, modal, and touch-scroll checks and saves landscape and portrait PNGs.
+
 ## Build
 
 Use Android NDK **22.0.7026061**, SDK 29, ARM64, C++17 and OpenGL ES 3. Set `ANDROID_NDK_HOME` to the NDK directory, then run:

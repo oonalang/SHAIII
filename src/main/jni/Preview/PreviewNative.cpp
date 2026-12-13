@@ -2,25 +2,72 @@
 #include <GLES3/gl3.h>
 #include <chrono>
 #include <algorithm>
+#include <cstring>
+#include <string>
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "imgui_impl_opengl3.h"
-#include "PreviewState.h"
-#include "UI/ApplicationUI.h"
-#include "Trigger/TriggerOverlay.h"
+#include "PixelUI.h"
 
 namespace {
 using Clock = std::chrono::steady_clock;
 Clock::time_point lastFrame;
-bool initializedState = false;
 int previousWidth = 0, previousHeight = 0;
+float bottomInset = 0;
+JavaVM* javaVm = nullptr;
+jweak clipboardOwner = nullptr;
+jmethodID readClipboard = nullptr, writeClipboard = nullptr;
+std::string clipboardText;
+
+JNIEnv* ClipboardEnv() {
+    JNIEnv* env = nullptr;
+    if (!clipboardOwner || !javaVm ||
+        javaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) return nullptr;
+    return env;
+}
+
+const char* GetClipboard(void*) {
+    auto* env = ClipboardEnv();
+    if (!env) return nullptr;
+    jobject view = env->NewLocalRef(clipboardOwner);
+    if (!view) return nullptr;
+    auto bytes = static_cast<jbyteArray>(env->CallObjectMethod(view, readClipboard));
+    env->DeleteLocalRef(view);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (!bytes) return nullptr;
+    clipboardText.resize(env->GetArrayLength(bytes));
+    env->GetByteArrayRegion(bytes, 0, static_cast<jsize>(clipboardText.size()),
+                            reinterpret_cast<jbyte*>(clipboardText.data()));
+    env->DeleteLocalRef(bytes);
+    return clipboardText.c_str();
+}
+
+void SetClipboard(void*, const char* text) {
+    auto* env = ClipboardEnv();
+    if (!env) return;
+    jobject view = env->NewLocalRef(clipboardOwner);
+    if (!view) return;
+    const auto length = static_cast<jsize>(std::strlen(text));
+    jbyteArray bytes = env->NewByteArray(length);
+    if (bytes) {
+        env->SetByteArrayRegion(bytes, 0, length, reinterpret_cast<const jbyte*>(text));
+        env->CallVoidMethod(view, writeClipboard, bytes);
+        env->DeleteLocalRef(bytes);
+    }
+    env->DeleteLocalRef(view);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+}
+
+void ReleaseClipboard(JNIEnv* env) {
+    if (clipboardOwner) env->DeleteWeakGlobalRef(clipboardOwner);
+    clipboardOwner = nullptr;
+}
 
 void Destroy() {
     if (!ImGui::GetCurrentContext()) return;
     ImGui_ImplOpenGL3_Shutdown();
     ImGui::DestroyContext();
-    StudioUI::BodyFont = StudioUI::TitleFont = nullptr;
-    StudioUI::ResetGestures();
+    PixelUI::ResetTouch();
 }
 void Create() {
     Destroy();
@@ -31,9 +78,12 @@ void Create() {
     io.LogFilename = nullptr;
     io.BackendPlatformName = "studio_android_surface";
     io.ConfigInputTrickleEventQueue = true;
-    StudioUI::Initialize(io);
+    PixelUI::Initialize(io);
+    if (clipboardOwner && readClipboard && writeClipboard) {
+        io.GetClipboardTextFn = GetClipboard;
+        io.SetClipboardTextFn = SetClipboard;
+    }
     ImGui_ImplOpenGL3_Init("#version 300 es");
-    if (!initializedState) { InitializePreviewState(); initializedState = true; }
     lastFrame = Clock::now();
     previousWidth = previousHeight = 0;
 }
@@ -57,10 +107,23 @@ ImGuiKey Key(int key) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_android_support_ImGuiView_nativeCreate(JNIEnv*, jclass) { Create(); }
+Java_com_android_support_ImGuiView_nativeCreate(JNIEnv* env, jobject view) {
+    ReleaseClipboard(env);
+    env->GetJavaVM(&javaVm);
+    jclass type = env->GetObjectClass(view);
+    readClipboard = env->GetMethodID(type, "readPixelClipboard", "()[B");
+    writeClipboard = readClipboard ? env->GetMethodID(type, "writePixelClipboard", "([B)V") : nullptr;
+    env->DeleteLocalRef(type);
+    if (readClipboard && writeClipboard) clipboardOwner = env->NewWeakGlobalRef(view);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    Create();
+}
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_android_support_ImGuiView_nativeDestroy(JNIEnv*, jclass) { Destroy(); }
+Java_com_android_support_ImGuiView_nativeDestroy(JNIEnv* env, jclass) {
+    Destroy();
+    ReleaseClipboard(env);
+}
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_android_support_ImGuiView_nativeFrame(JNIEnv*, jclass, jint width, jint height) {
@@ -73,20 +136,17 @@ Java_com_android_support_ImGuiView_nativeFrame(JNIEnv*, jclass, jint width, jint
     io.DeltaTime = std::max(.001f, std::min(.1f, std::chrono::duration<float>(now-lastFrame).count()));
     lastFrame = now;
     if (width != previousWidth || height != previousHeight) {
-        GImGui->InputEventsQueue.clear();
-        io.ClearInputKeys();
-        ImGui::ClearActiveID();
-        StudioUI::ResetGestures();
-        previousWidth = width; previousHeight = height;
+        if (GImGui->ActiveId != GImGui->InputTextState.ID) ImGui::ClearActiveID();
+        PixelUI::ResetTouch();
+        previousWidth = width;
+        previousHeight = height;
     }
     ImGui_ImplOpenGL3_NewFrame();
     ImGui::NewFrame();
     glViewport(0, 0, width, height);
     glClearColor(.065f, .08f, .09f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT);
-    clay::Capture(width,height,StudioUI::ContentVisible);
-    PhantomTrigger::DrawCrosshair(ImGui::GetBackgroundDrawList(), width, height);
-    StudioUI::Draw();
+    PixelUI::Draw(bottomInset);
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     return io.WantTextInput ? JNI_TRUE : JNI_FALSE;
@@ -97,12 +157,10 @@ Java_com_android_support_ImGuiView_nativeTouch(JNIEnv*, jclass, jint action, jfl
     if (!ImGui::GetCurrentContext()) return;
     auto& io = ImGui::GetIO();
     if (action == 3) {
-
-
         GImGui->InputEventsQueue.clear();
         io.ClearInputKeys();
-        ImGui::ClearActiveID();
-        StudioUI::ResetGestures();
+        if (GImGui->ActiveId != GImGui->InputTextState.ID) ImGui::ClearActiveID();
+        PixelUI::ResetTouch();
         return;
     }
     io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
@@ -119,7 +177,7 @@ Java_com_android_support_ImGuiView_nativeScroll(JNIEnv*, jclass, jfloat x, jfloa
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_android_support_ImGuiView_nativeBottomInset(JNIEnv*, jclass, jint pixels) {
-    StudioUI::BottomInset=static_cast<float>(std::max(0,static_cast<int>(pixels)));
+    bottomInset = static_cast<float>(std::max(0, static_cast<int>(pixels)));
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_android_support_ImGuiView_nativeKey(JNIEnv*, jclass, jint key, jboolean down) {

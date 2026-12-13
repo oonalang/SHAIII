@@ -6,6 +6,7 @@ buildscript {
 repositories { google(); mavenCentral() }
 
 apply plugin: 'com.android.application'
+def pixelPreview = project.findProperty('pixelPreview') == 'true'
 
 android {
     compileSdkVersion 29
@@ -19,6 +20,15 @@ android {
             abiFilters 'arm64-v8a'
         }
         signingConfig signingConfigs.debug
+        buildConfigField 'boolean', 'PIXEL_PREVIEW', pixelPreview.toString()
+        if (pixelPreview) {
+            applicationIdSuffix '.pixelpreview'
+            externalNativeBuild {
+                ndkBuild {
+                    arguments 'WC_BUILD_PREVIEW=1'
+                }
+            }
+        }
     }
     compileOptions {
         // Avoid lambda parsing/desugaring requirements in older Android IDEs.
@@ -41,6 +51,10 @@ android {
         ndkBuild {
             path file('src/main/jni/Android.mk')
         }
+    }
+    if (pixelPreview) {
+        sourceSets.main.manifest.srcFile('src/pixelPreview/AndroidManifest.xml')
+        sourceSets.main.jniLibs.srcDirs = []
     }
     ndkVersion = '22.0.7026061'
 }

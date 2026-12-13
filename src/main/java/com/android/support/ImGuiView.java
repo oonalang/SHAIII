@@ -1,5 +1,7 @@
 package com.android.support;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
@@ -11,6 +13,7 @@ import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
+import java.nio.charset.StandardCharsets;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
@@ -20,7 +23,7 @@ public final class ImGuiView extends GLSurfaceView implements GLSurfaceView.Rend
     private int surfaceWidth = 1, surfaceHeight = 1;
     private boolean keyboardShown = false;
 
-    private static native void nativeCreate();
+    private native void nativeCreate();
     private static native boolean nativeFrame(int width, int height);
     private static native void nativeDestroy();
     private static native void nativeTouch(int action, float x, float y);
@@ -39,6 +42,20 @@ public final class ImGuiView extends GLSurfaceView implements GLSurfaceView.Rend
         setRenderer(this);
         setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         requestFocus();
+    }
+
+    private byte[] readPixelClipboard() {
+        ClipboardManager clipboard = (ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData data = clipboard == null ? null : clipboard.getPrimaryClip();
+        if (data == null || data.getItemCount() == 0) return null;
+        CharSequence text = data.getItemAt(0).getText();
+        return text == null || text.length() > 4096 ? null : text.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private void writePixelClipboard(byte[] bytes) {
+        ClipboardManager clipboard = (ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("SHAI Pixel",
+                new String(bytes, StandardCharsets.UTF_8)));
     }
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) { nativeCreate(); }
