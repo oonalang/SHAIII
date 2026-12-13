@@ -67,13 +67,13 @@ constexpr PageSpec Pages[]{
      {{"Stride", 4, 12, Icon::Rocket}, {"Steps", 2, 9, Icon::Bars}}},
     {"MISC", "ARTWORK AND TEXTURE", Icon::Sliders,
      {{"Mascot", "Display the sidebar illustration", Icon::Person},
-      {"Skyline", "Display the moon and city skyline", Icon::Layers},
+      {"Sign-in Skyline", "Show the moon and skyline on sign-in", Icon::Layers},
       {"Paper Texture", "Draw grain on the notebook pages", Icon::Eye}},
      {{"Grain", 15, 100, Icon::Sliders}, {"Grain Size", 1, 4, Icon::Box}}},
     {"SETTINGS", "PREVIEW DISPLAY SETTINGS", Icon::Gear,
      {{"Preview Grid", "Draw guides across the canvas", Icon::Box},
       {"Coordinates", "Display sample coordinates", Icon::Aim},
-      {"Footer Clock", "Display your local time", Icon::Clock}},
+      {"Sign-in Clock", "Show your local time on sign-in", Icon::Clock}},
      {{"Grid Spacing", 16, 48, Icon::Box}, {"Grid Contrast", 15, 65, Icon::Eye}}},
 };
 static_assert(std::size(Pages) == PageCount);
@@ -102,7 +102,6 @@ struct Profile {
 };
 
 enum class Dialog { None, NewProfile, Rename, Delete, Import, Export, Zoom };
-enum class PanelState { Visible, Minimized, Closed };
 enum class Access { Ready, Checking, Retry, SignedIn };
 constexpr char DemoKey[] = "PIXEL";
 constexpr float CheckDuration = .62f;
@@ -111,7 +110,7 @@ struct State {
     std::vector<Profile> profiles{{"Main", {}}, {"Legit", {}}, {"Rage", {}}, {"Custom", {}}};
     int profile = 0;
     PageIndex page = Aim;
-    PanelState panel = PanelState::Visible;
+    bool panelOpen = true;
     Access access = Access::Ready;
     char demoKey[32]{};
     float checkProgress = 0.f;
@@ -163,7 +162,7 @@ void AdvancePresentation() {
             state.access = std::strcmp(state.demoKey, DemoKey) == 0 ? Access::SignedIn : Access::Retry;
             std::memset(state.demoKey, 0, sizeof(state.demoKey));
             if (state.access == Access::SignedIn) {
-                state.panel = PanelState::Visible;
+                state.panelOpen = true;
                 state.page = Aim;
                 state.pageReveal = 1.f;
             }
@@ -171,7 +170,7 @@ void AdvancePresentation() {
     }
     const bool signedIn = state.access == Access::SignedIn;
     state.loginReveal = Reveal(state.loginReveal, !signedIn, .23f);
-    state.panelReveal = Reveal(state.panelReveal, signedIn && state.panel == PanelState::Visible, .27f);
+    state.panelReveal = Reveal(state.panelReveal, signedIn && state.panelOpen, .27f);
     state.pageReveal = Reveal(state.pageReveal, true, .16f);
     state.dialogReveal = Reveal(state.dialogReveal, true, .15f);
 }
@@ -330,7 +329,7 @@ void Slider(const Canvas& c, Rect r, const SliderSpec& spec, int& value) {
     if (focused) c.Border(track.Inset(-6), Coral, 1.2f, 3);
 }
 
-void Brand(const Canvas& c, bool compact) {
+void Brand(const Canvas& c, bool compact, bool showTagline = true) {
     constexpr const char* letters[][7]{
         {"01111","11000","11000","01110","00011","00011","11110"},
         {"11011","11011","11011","11111","11011","11011","11011"},
@@ -364,16 +363,19 @@ void Brand(const Canvas& c, bool compact) {
     c.Line(stampX - 19, stamp.y + stamp.h, stampX - 7, stamp.y + 1, Paper, 3);
     LabelTape(c, stamp, Coral, Rose, 93);
     c.Center(stamp, compact ? 23 : 30, "PIXEL", Ink, fonts.mono);
-    c.Text(compact ? 25 : 101, compact ? 59 : 80, compact ? 13 : 15, "M O D U L E   I N T E R F A C E", Paper, fonts.mono);
+    if (showTagline) {
+        c.Text(compact ? 25 : 101, compact ? 59 : 80, compact ? 13 : 15,
+               "M O D U L E   I N T E R F A C E", Paper, fonts.mono);
+    }
 }
 
-void Header(const Canvas& c, bool compact, bool signedIn) {
+void AccessHeader(const Canvas& c, bool compact) {
     const float width = compact ? 512.f : 1280.f;
     const float bottom = compact ? 91.f : 104.f;
-    if (!compact && (!signedIn || state.Current().pages[Misc].toggles[1])) Skyline(c, {425, 3, 420, 98});
+    if (!compact && state.Current().pages[Misc].toggles[1]) Skyline(c, {425, 3, 420, 98});
     Brand(c, compact);
 
-    const Rect badge{width - (compact ? (signedIn ? 218.f : 129.f) : 311.f), compact ? 22.f : 29.f, compact ? 106.f : 160.f, 37};
+    const Rect badge{width - (compact ? 129.f : 311.f), compact ? 22.f : 29.f, compact ? 106.f : 160.f, 37};
     CutButton(c, badge, Night, Paper);
     c.Fill({badge.x + 11, badge.y + 13, 10, 10}, Lime);
     c.Center({badge.x + 20, badge.y, badge.w - 20, badge.h}, compact ? 15.f : 20.f, "PREVIEW", Lime, fonts.mono);
@@ -381,21 +383,6 @@ void Header(const Canvas& c, bool compact, bool signedIn) {
     if (!compact) {
         LabelTape(c, {829, 27, 122, 40}, Paper, Ink, 190);
         c.Center({829, 26, 122, 42}, 20, "v1.6.59", Ink, fonts.mono);
-    }
-    if (signedIn) {
-        const Rect minimize{width - 102, badge.y + 1, 37, 35};
-        const Rect close{width - 55, badge.y + 1, 37, 35};
-        const auto minHit = Hit(c, minimize, "Minimize dashboard");
-        const auto closeHit = Hit(c, close, "Hide dashboard");
-        CutButton(c, minimize, minHit.hovered ? Cream : Paper, Ink);
-        CutButton(c, close, closeHit.hovered ? Rose : Coral, Paper);
-        c.Line(minimize.x + 11, minimize.y + 18, minimize.x + 26, minimize.y + 18, Ink, 3);
-        if (state.panel == PanelState::Minimized) c.Line(minimize.x + 18, minimize.y + 11, minimize.x + 18, minimize.y + 25, Ink, 3);
-        c.Line(close.x + 11, close.y + 10, close.x + 26, close.y + 25, Ink, 3);
-        c.Line(close.x + 26, close.y + 10, close.x + 11, close.y + 25, Ink, 3);
-        Focus(c, minimize, minHit); Focus(c, close, closeHit);
-        if (minHit.pressed) state.panel = state.panel == PanelState::Visible ? PanelState::Minimized : PanelState::Visible;
-        if (closeHit.pressed) state.panel = PanelState::Closed;
     }
     c.Path({{14,bottom + 4},{width * .2f,bottom},{width * .32f,bottom + 4},
             {width * .41f,bottom - 3},{width * .56f,bottom + 5},{width * .79f,bottom - 2},
@@ -709,7 +696,9 @@ void AccessArtwork(const Canvas& c, Rect r, bool compact, int grain) {
     c.Fill(print, Night);
     c.Border(print, Plum, 3);
     c.Clip(print);
-    Skyline(c, {print.x + 4, print.y + 4, compact ? print.w * .68f : print.w - 8, compact ? 87.f : 130.f});
+    if (state.Current().pages[Misc].toggles[1]) {
+        Skyline(c, {print.x + 4, print.y + 4, compact ? print.w * .68f : print.w - 8, compact ? 87.f : 130.f});
+    }
     Speckle(c, print.Inset(5), 872, Alpha(Mauve, 48), 190);
     const float floatY = state.reduceMotion ? 0.f : std::sin(static_cast<float>(ImGui::GetTime()) * 2.1f) * 2.f;
     const float side = compact ? 158.f : r.w - 31;
@@ -823,7 +812,7 @@ void DrawAccess(const Canvas& c, float width, float height, bool compact, int gr
     ImGui::PopStyleVar();
 }
 
-void Footer(const Canvas& c, Rect r, bool compact) {
+void AccessFooter(const Canvas& c, Rect r, bool compact) {
     LabelTape(c, r, Ink, Paper, 191);
     const float x = r.x + 21;
     const float y = r.y + 14;
@@ -1010,16 +999,16 @@ void Landscape(const Canvas& c, int grain) {
     ProfileList(c, {1072, 135, 184, 261}, grain);
     ConfigPanel(c, {1072, 429, 184, 159}, grain);
     if (state.Current().pages[Misc].toggles[0]) {
-        Mascot(c, {7, 447, 225, 225});
-        c.Path({{224,543},{244,535}}, Coral, 3);
-        c.Path({{227,557},{250,557}}, Coral, 3);
-        c.Path({{224,571},{244,580}}, Coral, 3);
+        Mascot(c, {28, 432, 164, 164});
+        c.Path({{198,499},{220,490}}, Coral, 3);
+        c.Path({{201,516},{226,516}}, Coral, 3);
+        c.Path({{198,532},{220,539}}, Coral, 3);
     }
 }
 
 void Portrait(const Canvas& c, float height, int grain) {
-    ImGui::SetCursorScreenPos(c.Point(0, 103));
-    const bool shown = ImGui::BeginChild("##pixel-scroll", c.Size(512, height - 183), false, ImGuiWindowFlags_NoBackground);
+    ImGui::SetCursorScreenPos(c.Point(2, 58));
+    const bool shown = ImGui::BeginChild("##pixel-scroll", c.Size(508, height - 64), false, ImGuiWindowFlags_NoBackground);
     if (shown) {
         ImGui::SetWindowFontScale(c.scale);
         const Canvas body{ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), c.scale, fonts, c.opacity};
@@ -1033,6 +1022,81 @@ void Portrait(const Canvas& c, float height, int grain) {
         ImGui::Dummy(c.Size(1, 1));
     }
     ImGui::EndChild();
+}
+
+void MenuHeader(const Canvas& c, float width) {
+    const Canvas mark{c.draw, c.Point(3, 0), c.scale * .82f, fonts, c.opacity};
+    Brand(mark, true, false);
+
+    const Rect preview{width - 173, 10, 107, 34};
+    CutButton(c, preview, Night, Mauve);
+    c.Fill({preview.x + 10, preview.y + 12, 8, 8}, Lime);
+    c.Center({preview.x + 17, preview.y, preview.w - 17, preview.h}, 15, "PREVIEW", Lime, fonts.mono);
+
+    const Rect minimize{width - 53, 9, 41, 37};
+    const HitState hit = Hit(c, minimize, "Minimize dashboard");
+    CutButton(c, minimize, hit.hovered ? Cream : Paper, Ink);
+    c.Line(minimize.x + 11, minimize.y + 19, minimize.x + 30, minimize.y + 19, Ink, 3);
+    Focus(c, minimize, hit);
+    if (hit.pressed) state.panelOpen = false;
+    if (hit.hovered) ImGui::SetTooltip("Minimize menu");
+
+    c.Line(12, 52, width - 12, 52, Alpha(Mauve, 130), 1.5f);
+}
+
+void ReopenMenu(ImDrawList* draw, float width, float height) {
+    const float scale = std::clamp(std::min(width / 1050.f, height / 520.f), .9f, 1.5f);
+    const Canvas c{draw, {width - 124 * scale, 16 * scale}, scale, fonts};
+    const Rect button{0, 0, 108, 39};
+    const HitState hit = Hit(c, button, "Open dashboard");
+    CutButton(c, button.Shift(1, 3), Ink, Ink);
+    CutButton(c, button, hit.hovered ? Plum : Ink, Mauve);
+    DrawIcon(c, Icon::Layers, 12, 9, 21, Rose);
+    c.Text(41, 10, 17, "MENU", Cream, fonts.bold);
+    Focus(c, button, hit);
+    if (hit.pressed) state.panelOpen = true;
+}
+
+void DrawDashboard(ImDrawList* draw, float width, float height, bool compact, int grain) {
+    const bool signedIn = state.access == Access::SignedIn;
+    if (state.panelReveal <= 0.f) {
+        if (signedIn && !state.panelOpen) ReopenMenu(draw, width, height);
+        return;
+    }
+
+    const float panelWidth = compact ? 512.f : 1280.f;
+    const float maxHeight = height * .77f;
+    const float scale = compact ? std::min(width * .93f / panelWidth, maxHeight / 285.f)
+                                : std::min(width * .82f / panelWidth, maxHeight / 562.f);
+    const float panelHeight = compact ? maxHeight / scale : 562.f;
+    const float reveal = Ease(state.panelReveal);
+    const ImVec2 origin{(width - scale * panelWidth) * .5f,
+                       (height - scale * panelHeight) * .5f + (1 - reveal) * 34};
+    const Canvas c{draw, origin, scale, fonts, reveal};
+    const Rect shell{0, 0, panelWidth, panelHeight};
+    CutButton(c, shell.Shift(2, 5), Alpha(Ink, 165), 0);
+    CutButton(c, shell, Ink, Alpha(Mauve, 175));
+    if (grain) Speckle(c, shell.Inset(9), 7693, Alpha(Violet, 44), grain, 1.f);
+
+    ImGui::SetWindowFontScale(scale * .75f);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, reveal);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 10 * scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, c.Size(9, 7));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, c.Size(8, 6));
+    ImGui::BeginDisabled(!signedIn || !state.panelOpen);
+    MenuHeader(c, panelWidth);
+
+    ImGui::PushClipRect(c.Point(2, 54), c.Point(panelWidth - 2, panelHeight - 2), true);
+    if (compact) {
+        Portrait(c, panelHeight, grain);
+    } else {
+        const Canvas contents{draw, c.Point(0, -59), scale, fonts, reveal};
+        Landscape(contents, grain);
+    }
+    ImGui::PopClipRect();
+    ImGui::EndDisabled();
+    ImGui::PopStyleVar(4);
+    if (signedIn && state.panelOpen) DrawDialog(scale, height);
 }
 
 void Style() {
@@ -1139,39 +1203,19 @@ void Draw(float bottomInset) {
                        ImGuiWindowFlags_NoScrollWithMouse;
     if (ImGui::Begin("SHAI Pixel##pixel-root", nullptr, flags)) {
         ImGui::SetWindowFontScale(scale * .75f);
-        const Canvas c{ImGui::GetWindowDrawList(), origin, scale, fonts};
+        auto* draw = ImGui::GetWindowDrawList();
         const auto& misc = state.Current().pages[Misc];
         const int grain = misc.toggles[2] ? misc.sliders[0] * 3 : 0;
-        c.draw->AddRectFilled({0, 0}, display, Night);
-        if (grain) Speckle(c, {6, 5, virtualWidth - 12, virtualHeight - 11}, 7693,
-                           Alpha(Violet, 44), grain * 2, static_cast<float>(misc.sliders[1]));
-        const bool signedIn = state.access == Access::SignedIn;
-        if (!signedIn || state.panel != PanelState::Closed) Header(c, compact, signedIn);
-        if (state.panelReveal > 0) {
-            const float reveal = Ease(state.panelReveal);
-            const Canvas panels{c.draw, c.Point(0, (1 - reveal) * 52), scale, fonts, reveal};
-            const bool canInteract = signedIn && state.panel == PanelState::Visible;
-            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, reveal);
-            ImGui::BeginDisabled(!canInteract);
-            if (compact) {
-                ImGui::PushClipRect(c.Point(0, 103), c.Point(512, virtualHeight - 79), true);
-                Portrait(panels, virtualHeight, grain);
-                ImGui::PopClipRect();
-            } else {
-                Landscape(panels, grain);
-            }
-            ImGui::EndDisabled();
-            ImGui::PopStyleVar();
-        } else if (signedIn && state.panel != PanelState::Visible) {
-            const Rect restore{virtualWidth / 2 - 122, virtualHeight / 2 - 24, 244, 48};
-            if (PaperButton(c, restore, Icon::Expand, "Open dashboard", 20)) state.panel = PanelState::Visible;
-        }
+        draw->AddRectFilled({0, 0}, display, Night);
         if (state.loginReveal > 0) {
-            const Canvas access{c.draw, c.origin, scale, fonts, Ease(state.loginReveal)};
+            const Canvas access{draw, origin, scale, fonts, Ease(state.loginReveal)};
+            if (grain) Speckle(access, {6, 5, virtualWidth - 12, virtualHeight - 11}, 7693,
+                               Alpha(Violet, 44), grain * 2, static_cast<float>(misc.sliders[1]));
+            AccessHeader(access, compact);
             DrawAccess(access, virtualWidth, virtualHeight, compact, grain);
+            AccessFooter(access, {30, virtualHeight - 75, virtualWidth - 60, 56}, compact);
         }
-        Footer(c, {30, virtualHeight - 75, virtualWidth - 60, 56}, compact);
-        if (signedIn) DrawDialog(scale, height);
+        DrawDashboard(draw, display.x, height, compact, grain);
     }
     ImGui::End();
     ImGui::PopStyleVar(3);

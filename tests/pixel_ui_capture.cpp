@@ -19,10 +19,13 @@ extern "C" void Java_com_android_support_ImGuiView_nativeDestroy(JNIEnv*, jclass
 
 namespace {
 std::unordered_map<std::string, ImRect> items;
+std::unordered_map<ImGuiID, ImRect> itemBounds;
 int width = 1280, height = 720;
 }
 
-void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID, const ImRect&, const ImGuiLastItemData*) {}
+void ImGuiTestEngineHook_ItemAdd(ImGuiContext*, ImGuiID id, const ImRect& bounds, const ImGuiLastItemData*) {
+    if (id) itemBounds.insert_or_assign(id, bounds);
+}
 void ImGuiTestEngineHook_ItemInfo(ImGuiContext* ctx, ImGuiID id, const char* label, ImGuiItemStatusFlags status) {
     if (ctx->LastItemData.ID == id && (status & ImGuiItemStatusFlags_Visible)) {
         items.insert_or_assign(label, ctx->LastItemData.Rect);
@@ -34,6 +37,7 @@ const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*, ImGuiID) { return 
 namespace {
 void Frame() {
     items.clear();
+    itemBounds.clear();
     auto& io = ImGui::GetIO();
     io.DisplaySize = {static_cast<float>(width), static_cast<float>(height)};
     io.DeltaTime = 1.f / 60;
@@ -73,6 +77,24 @@ ImRect Item(const char* name) {
     if (it == items.end()) std::fprintf(stderr, "Item unavailable: %s (%dx%d)\n", name, width, height);
     assert(it != items.end());
     return it->second;
+}
+
+ImRect DashboardItem(const char* name, const char* scope = nullptr) {
+    const auto* window = ImGui::FindWindowByName("SHAI Pixel##pixel-root");
+    assert(window);
+    const ImGuiID seed = scope ? ImHashStr(scope, 0, window->ID) : window->ID;
+    return itemBounds.at(ImHashStr(name, 0, seed));
+}
+
+void CheckClearMargins() {
+    unsigned char backdrop[4]{}, top[4]{}, bottom[4]{}, right[4]{};
+    glReadPixels(1, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, backdrop);
+    glReadPixels(width / 2, height - 34, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, top);
+    glReadPixels(width / 2, 34, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, bottom);
+    glReadPixels(width - 2, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, right);
+    assert(std::memcmp(backdrop, top, 4) == 0);
+    assert(std::memcmp(backdrop, bottom, 4) == 0);
+    assert(std::memcmp(backdrop, right, 4) == 0);
 }
 
 void Pointer(ImVec2 point, ImGuiMouseSource source) {
@@ -152,6 +174,9 @@ void CheckAccess(const std::filesystem::path& folder) {
 void CheckLandscape(const std::filesystem::path& folder) {
     Frame();
     Frame();
+    CheckClearMargins();
+    const auto chrome = Item("Minimize dashboard");
+    assert(chrome.Min.y > height * .10f && chrome.Max.x < width * .92f);
     Save(folder / "pixel-landscape.ppm");
     const auto baseline = Export();
     assert(ReadAim(baseline).fov == 120);
@@ -162,8 +187,9 @@ void CheckLandscape(const std::filesystem::path& folder) {
         Item(widgets[i]);
     }
     Click("Enable Aimbot");
-    Click(ImVec2(648, 482));
-    Click(ImVec2(951, 486));
+    const auto fov = DashboardItem("##slider", "FOV");
+    Click(ImVec2(fov.Min.x + fov.GetWidth() * .84f, fov.GetCenter().y));
+    Click(DashboardItem("##target").GetCenter());
     Click("Friendly");
     const auto changed = ReadAim(Export());
     assert(changed.enabled == 0 && changed.fov > 140 && changed.target == 2);
@@ -201,11 +227,11 @@ void CheckLandscape(const std::filesystem::path& folder) {
     Click("Minimize dashboard");
     Frames(18);
     assert(items.count("Enable Aimbot") == 0);
-    Click("Open dashboard");
-    Frames(18);
-    Item("Enable Aimbot");
-    Click("Hide dashboard");
-    Frames(18);
+    assert(items.count("Minimize dashboard") == 0);
+    const auto launcher = Item("Open dashboard");
+    assert(launcher.Min.x > width * .85f && launcher.GetHeight() < height * .08f);
+    CheckClearMargins();
+    Save(folder / "pixel-minimized.ppm");
     Click("Open dashboard");
     Frames(18);
     Item("Enable Aimbot");
@@ -215,6 +241,7 @@ void CheckPortrait(const std::filesystem::path& folder, const std::string& basel
     width = 480; height = 840;
     Frame();
     Frame();
+    CheckClearMargins();
     Save(folder / "pixel-portrait.ppm");
     const ImGuiWindow* window = nullptr;
     for (const auto* candidate : GImGui->Windows) {

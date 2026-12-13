@@ -64,7 +64,7 @@ New links take effect after the next successful refresh and media decode. Existi
 
 ## Pixel ImGui preview
 
-The Pixel dashboard uses the project's Dear ImGui renderer and Android touch bridge. The landscape layout uses a notebook sidebar, a controls sheet, a target preview, and profiles. In portrait, the panels stack in a scrollable area.
+The Pixel dashboard uses the project's Dear ImGui renderer and Android touch bridge. The landscape menu centers the notebook sidebar, controls sheet, target preview, and profiles in a compact panel. In portrait, the panels stack in a scrollable area. Minimize the panel to leave a small **Menu** button in the upper-right corner. The illustrated header and status footer appear on sign-in.
 
 [Dashboard capture](docs/previews/pixel-landscape.png) · [Sign-in capture](docs/previews/pixel-sign-in.png)
 
@@ -84,7 +84,7 @@ On Linux, build and capture the same ImGui dashboard with Mesa EGL/GLES headers,
 JNI_INCLUDE_DIR="$JAVA_HOME/include" tools/capture-pixel-ui.sh /tmp/shai-pixel
 ```
 
-The capture checks sign-in, retry, dashboard transitions, reduced motion, navigation, profiles, config, modals, and touch scrolling. It saves landscape and portrait PNGs.
+The capture checks sign-in, retry, dashboard transitions, reduced motion, clear screen margins, navigation, profiles, config, modals, and touch scrolling. It saves landscape and portrait PNGs.
 
 ## Build
 
