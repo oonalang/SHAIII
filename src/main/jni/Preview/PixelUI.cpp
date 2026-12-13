@@ -103,12 +103,24 @@ struct Profile {
 
 enum class Dialog { None, NewProfile, Rename, Delete, Import, Export, Zoom };
 enum class PanelState { Visible, Minimized, Closed };
+enum class Access { Ready, Checking, Retry, SignedIn };
+constexpr char DemoKey[] = "PIXEL";
+constexpr float CheckDuration = .62f;
 
 struct State {
     std::vector<Profile> profiles{{"Main", {}}, {"Legit", {}}, {"Rage", {}}, {"Custom", {}}};
     int profile = 0;
     PageIndex page = Aim;
     PanelState panel = PanelState::Visible;
+    Access access = Access::Ready;
+    char demoKey[32]{};
+    float checkProgress = 0.f;
+    float loginReveal = 0.f;
+    float panelReveal = 0.f;
+    float pageReveal = 1.f;
+    float dialogReveal = 1.f;
+    bool reduceMotion = false;
+    std::array<std::array<float, 3>, PageCount> switchPositions{};
     Dialog dialog = Dialog::None;
     bool openDialog = false;
     bool revealProfile = false;
@@ -122,12 +134,47 @@ struct State {
         profiles[1].config.pages[Aim].sliders[1] = 10;
         profiles[2].config.pages[Aim].sliders[0] = 165;
         profiles[2].config.pages[Aim].sliders[1] = 3;
+        for (size_t pageIndex = 0; pageIndex < PageCount; ++pageIndex) {
+            for (int row = 0; row < 3; ++row) {
+                switchPositions[pageIndex][row] = Current().pages[pageIndex].toggles[row] ? 1.f : 0.f;
+            }
+        }
     }
     Configuration& Current() { return profiles[profile].config; }
 };
 
 State state;
 Fonts fonts;
+
+float Ease(float progress) {
+    return progress * progress * (3.f - 2.f * progress);
+}
+
+float Reveal(float progress, bool open, float seconds) {
+    if (state.reduceMotion) return open ? 1.f : 0.f;
+    const float step = ImGui::GetIO().DeltaTime / seconds;
+    return std::clamp(progress + (open ? step : -step), 0.f, 1.f);
+}
+
+void AdvancePresentation() {
+    if (state.access == Access::Checking) {
+        state.checkProgress = std::min(1.f, state.checkProgress + ImGui::GetIO().DeltaTime / CheckDuration);
+        if (state.checkProgress >= 1.f) {
+            state.access = std::strcmp(state.demoKey, DemoKey) == 0 ? Access::SignedIn : Access::Retry;
+            std::memset(state.demoKey, 0, sizeof(state.demoKey));
+            if (state.access == Access::SignedIn) {
+                state.panel = PanelState::Visible;
+                state.page = Aim;
+                state.pageReveal = 1.f;
+            }
+        }
+    }
+    const bool signedIn = state.access == Access::SignedIn;
+    state.loginReveal = Reveal(state.loginReveal, !signedIn, .23f);
+    state.panelReveal = Reveal(state.panelReveal, signedIn && state.panel == PanelState::Visible, .27f);
+    state.pageReveal = Reveal(state.pageReveal, true, .16f);
+    state.dialogReveal = Reveal(state.dialogReveal, true, .15f);
+}
 
 std::string Serialize(const Configuration& config) {
     std::ostringstream out;
@@ -168,6 +215,7 @@ bool Deserialize(const char* text, Configuration& result) {
 
 void RequestDialog(Dialog dialog, int profile = 0) {
     state.dialog = dialog;
+    state.dialogReveal = state.reduceMotion ? 1.f : 0.f;
     state.openDialog = true;
     state.dialogProfile = profile;
     state.dialogError = nullptr;
@@ -198,8 +246,8 @@ void CutButton(const Canvas& c, Rect r, ImU32 fill, ImU32 border) {
         c.Point(r.x + r.w, r.y + 4), c.Point(r.x + r.w, r.y + r.h - 4),
         c.Point(r.x + r.w - 4, r.y + r.h), c.Point(r.x + 4, r.y + r.h),
         c.Point(r.x, r.y + r.h - 4), c.Point(r.x, r.y + 4)};
-    c.draw->AddConvexPolyFilled(xy, 8, fill);
-    c.draw->AddPolyline(xy, 8, border, ImDrawFlags_Closed, c.scale * 1.8f);
+    c.draw->AddConvexPolyFilled(xy, 8, c.Tint(fill));
+    c.draw->AddPolyline(xy, 8, c.Tint(border), ImDrawFlags_Closed, c.scale * 1.8f);
 }
 
 bool PaperButton(const Canvas& c, Rect r, Icon icon, const char* name, float fontSize = 17) {
@@ -211,7 +259,7 @@ bool PaperButton(const Canvas& c, Rect r, Icon icon, const char* name, float fon
     return hit.pressed;
 }
 
-void Toggle(const Canvas& c, Rect r, const ToggleSpec& spec, bool& value) {
+void Toggle(const Canvas& c, Rect r, const ToggleSpec& spec, bool& value, float* position = nullptr) {
     const HitState hit = Hit(c, r, spec.name);
     if (hit.pressed) value = !value;
     if (hit.hovered) c.Fill(r.Inset(2), Alpha(Cream, 170));
@@ -221,14 +269,20 @@ void Toggle(const Canvas& c, Rect r, const ToggleSpec& spec, bool& value) {
     c.Text(r.x + 55, r.y + 32, 14, spec.detail, Plum, fonts.body);
     c.draw->PopClipRect();
 
+    if (position) *position = Reveal(*position, value, .13f);
+    const float slide = position ? Ease(*position) : (value ? 1.f : 0.f);
     const Rect track{r.x + r.w - 76, r.y + 13, 62, 31};
     CutButton(c, track.Shift(0, 2), Ink, Ink);
-    CutButton(c, track, value ? Coral : Violet, Ink);
+    CutButton(c, track, Violet, Ink);
+    if (slide > 0) {
+        CutButton(c, track, Alpha(Coral, static_cast<unsigned>(slide * 255)), Alpha(Ink, 0));
+    }
     c.Line(track.x + 7, track.y + 3, track.x + track.w - 7, track.y + 3,
            value ? Rose : Mauve, 1.5f);
-    const Rect thumb{track.x + (value ? 36 : 5), track.y + 4, 22, 22};
+    const Rect thumb{track.x + 5 + slide * 31, track.y + 4, 22, 22};
     CutButton(c, thumb, Cream, value ? Wine : Plum);
-    if (value) DrawIcon(c, Icon::Check, thumb.x + 4, thumb.y + 4, 14, Wine);
+    if (slide > .35f) DrawIcon(c, Icon::Check, thumb.x + 4, thumb.y + 4, 14,
+                              Alpha(Wine, static_cast<unsigned>(slide * 255)));
     Focus(c, r, hit);
 }
 
@@ -313,13 +367,13 @@ void Brand(const Canvas& c, bool compact) {
     c.Text(compact ? 25 : 101, compact ? 59 : 80, compact ? 13 : 15, "M O D U L E   I N T E R F A C E", Paper, fonts.mono);
 }
 
-void Header(const Canvas& c, bool compact) {
+void Header(const Canvas& c, bool compact, bool signedIn) {
     const float width = compact ? 512.f : 1280.f;
     const float bottom = compact ? 91.f : 104.f;
-    if (!compact && state.Current().pages[Misc].toggles[1]) Skyline(c, {425, 3, 420, 98});
+    if (!compact && (!signedIn || state.Current().pages[Misc].toggles[1])) Skyline(c, {425, 3, 420, 98});
     Brand(c, compact);
 
-    const Rect badge{width - (compact ? 218.f : 311.f), compact ? 22.f : 29.f, compact ? 106.f : 160.f, 37};
+    const Rect badge{width - (compact ? (signedIn ? 218.f : 129.f) : 311.f), compact ? 22.f : 29.f, compact ? 106.f : 160.f, 37};
     CutButton(c, badge, Night, Paper);
     c.Fill({badge.x + 11, badge.y + 13, 10, 10}, Lime);
     c.Center({badge.x + 20, badge.y, badge.w - 20, badge.h}, compact ? 15.f : 20.f, "PREVIEW", Lime, fonts.mono);
@@ -328,19 +382,21 @@ void Header(const Canvas& c, bool compact) {
         LabelTape(c, {829, 27, 122, 40}, Paper, Ink, 190);
         c.Center({829, 26, 122, 42}, 20, "v1.6.59", Ink, fonts.mono);
     }
-    const Rect minimize{width - 102, badge.y + 1, 37, 35};
-    const Rect close{width - 55, badge.y + 1, 37, 35};
-    const auto minHit = Hit(c, minimize, "Minimize dashboard");
-    const auto closeHit = Hit(c, close, "Hide dashboard");
-    CutButton(c, minimize, minHit.hovered ? Cream : Paper, Ink);
-    CutButton(c, close, closeHit.hovered ? Rose : Coral, Paper);
-    c.Line(minimize.x + 11, minimize.y + 18, minimize.x + 26, minimize.y + 18, Ink, 3);
-    if (state.panel == PanelState::Minimized) c.Line(minimize.x + 18, minimize.y + 11, minimize.x + 18, minimize.y + 25, Ink, 3);
-    c.Line(close.x + 11, close.y + 10, close.x + 26, close.y + 25, Ink, 3);
-    c.Line(close.x + 26, close.y + 10, close.x + 11, close.y + 25, Ink, 3);
-    Focus(c, minimize, minHit); Focus(c, close, closeHit);
-    if (minHit.pressed) state.panel = state.panel == PanelState::Visible ? PanelState::Minimized : PanelState::Visible;
-    if (closeHit.pressed) state.panel = PanelState::Closed;
+    if (signedIn) {
+        const Rect minimize{width - 102, badge.y + 1, 37, 35};
+        const Rect close{width - 55, badge.y + 1, 37, 35};
+        const auto minHit = Hit(c, minimize, "Minimize dashboard");
+        const auto closeHit = Hit(c, close, "Hide dashboard");
+        CutButton(c, minimize, minHit.hovered ? Cream : Paper, Ink);
+        CutButton(c, close, closeHit.hovered ? Rose : Coral, Paper);
+        c.Line(minimize.x + 11, minimize.y + 18, minimize.x + 26, minimize.y + 18, Ink, 3);
+        if (state.panel == PanelState::Minimized) c.Line(minimize.x + 18, minimize.y + 11, minimize.x + 18, minimize.y + 25, Ink, 3);
+        c.Line(close.x + 11, close.y + 10, close.x + 26, close.y + 25, Ink, 3);
+        c.Line(close.x + 26, close.y + 10, close.x + 11, close.y + 25, Ink, 3);
+        Focus(c, minimize, minHit); Focus(c, close, closeHit);
+        if (minHit.pressed) state.panel = state.panel == PanelState::Visible ? PanelState::Minimized : PanelState::Visible;
+        if (closeHit.pressed) state.panel = PanelState::Closed;
+    }
     c.Path({{14,bottom + 4},{width * .2f,bottom},{width * .32f,bottom + 4},
             {width * .41f,bottom - 3},{width * .56f,bottom + 5},{width * .79f,bottom - 2},
             {width - 12,bottom + 3}}, Mauve, 1.5f);
@@ -364,7 +420,10 @@ void Navigation(const Canvas& c, Rect r, bool compact, int grain) {
                                   : Rect{r.x + 33, r.y + 24 + i * 47, width, 44};
         const PageSpec& page = Pages[i];
         const HitState hit = Hit(c, item, page.title);
-        if (hit.pressed) state.page = static_cast<PageIndex>(i);
+        if (hit.pressed && state.page != i) {
+            state.page = static_cast<PageIndex>(i);
+            state.pageReveal = state.reduceMotion ? 1.f : 0.f;
+        }
         const bool selected = state.page == i;
         if (selected) {
             CutButton(c, item.Shift(2, 3), Ink, Ink);
@@ -382,7 +441,10 @@ void Navigation(const Canvas& c, Rect r, bool compact, int grain) {
     }
 }
 
-void Controls(const Canvas& c, Rect r, int grain) {
+void Controls(const Canvas& layer, Rect r, int grain) {
+    const float reveal = Ease(state.pageReveal);
+    const Canvas c{layer.draw, layer.Point(12 * (1 - reveal), 0), layer.scale, fonts,
+                   layer.opacity * (.5f + .5f * reveal)};
     const PageSpec& spec = Pages[state.page];
     Options& options = state.Current().pages[state.page];
     const float labelWidth = std::min(r.w - 9, 153 + c.TextWidth(38, spec.title, fonts.bold));
@@ -410,11 +472,22 @@ void Controls(const Canvas& c, Rect r, int grain) {
     c.Border(rows, Ink, 1.3f, 3);
     for (int i = 0; i < 3; ++i) {
         if (i) c.Line(rows.x, rows.y + i * 60, rows.x + rows.w, rows.y + i * 60, Alpha(Wine, 125));
-        Toggle(c, {rows.x, rows.y + i * 60, rows.w, 60}, spec.toggles[i], options.toggles[i]);
+        Toggle(c, {rows.x, rows.y + i * 60, rows.w, 60}, spec.toggles[i], options.toggles[i], &state.switchPositions[state.page][i]);
     }
     for (int i = 0; i < 2; ++i) {
         const Rect row{sheet.x + 12, rows.y + rows.h + 13 + i * 59, sheet.w - 24, 57};
         Slider(c, row, spec.sliders[i], options.sliders[i]);
+    }
+    if (state.page == Settings) {
+        const float buttonWidth = (sheet.w - 59) / 2;
+        const Rect sessionButton{sheet.x + 21, sheet.y + sheet.h - 37, buttonWidth, 26};
+        if (PaperButton(c, sessionButton, Icon::Lock, "Sign out", 15)) {
+            state.access = Access::Ready;
+        }
+        if (PaperButton(c, sessionButton.Shift(buttonWidth + 17, 0), Icon::Wave,
+                        state.reduceMotion ? "Motion off" : "Motion on", 15)) {
+            state.reduceMotion = !state.reduceMotion;
+        }
     }
 }
 
@@ -444,7 +517,7 @@ void SampleFigure(const Canvas& c, Rect r) {
 
     const float figureScale = std::min((r.h - 42.f) / 190.f, r.w / 240.f) * player.sliders[0] / 100;
     const Canvas figure{c.draw, c.Point(centerX + player.sliders[1] - 41 * figureScale,
-                        r.y + r.h * .52f - 74 * figureScale), c.scale * figureScale, fonts};
+                        r.y + r.h * .52f - 74 * figureScale), c.scale * figureScale, fonts, c.opacity};
     const ImU32 accent = TargetColors[config.target];
     if (player.toggles[0]) {
         constexpr Rect silhouette[]{
@@ -580,7 +653,7 @@ void ProfileList(const Canvas& c, Rect r, int grain) {
     ImGui::SetCursorScreenPos(c.Point(list.x, list.y));
     const bool shown = ImGui::BeginChild("##profile-list", c.Size(list.w, list.h), false, ImGuiWindowFlags_NoBackground);
     if (shown) {
-        const Canvas body{ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), c.scale, fonts};
+        const Canvas body{ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), c.scale, fonts, c.opacity};
         const float rowWidth = list.w - (state.profiles.size() > 4 ? ImGui::GetStyle().ScrollbarSize / c.scale : 0);
         ImGui::SetWindowFontScale(c.scale * .75f);
         if (state.revealProfile) {
@@ -630,6 +703,126 @@ void ConfigPanel(const Canvas& c, Rect r, int grain) {
     if (PaperButton(c, {r.x + 11, r.y + 96, r.w - 22, 36}, Icon::Upload, "Export")) RequestDialog(Dialog::Export);
 }
 
+void AccessArtwork(const Canvas& c, Rect r, bool compact, int grain) {
+    Page(c, r, 727, grain / 2);
+    const Rect print = r.Inset(12);
+    c.Fill(print, Night);
+    c.Border(print, Plum, 3);
+    c.Clip(print);
+    Skyline(c, {print.x + 4, print.y + 4, compact ? print.w * .68f : print.w - 8, compact ? 87.f : 130.f});
+    Speckle(c, print.Inset(5), 872, Alpha(Mauve, 48), 190);
+    const float floatY = state.reduceMotion ? 0.f : std::sin(static_cast<float>(ImGui::GetTime()) * 2.1f) * 2.f;
+    const float side = compact ? 158.f : r.w - 31;
+    const float x = compact ? print.x + print.w - side + 1 : r.x + 14;
+    const float y = print.y + print.h - side + (compact ? 15.f : 3.f) + floatY;
+    Diamond(c, x + 22, print.y + (compact ? 90 : 149), 7, Coral);
+    Diamond(c, x + 42, print.y + (compact ? 76 : 133), 4, Paper);
+    Mascot(c, {x, y, side, side});
+    c.draw->PopClipRect();
+    LabelTape(c, {r.x + 16, r.y - 7, 47, 21}, Mauve, Ink, 281);
+}
+
+void AccessCard(const Canvas& c, Rect r, int grain, bool leaving) {
+    Page(c, r, 682, grain);
+    const Rect heading{r.x + 12, r.y - 14, 241, 62};
+    LabelTape(c, heading, Night, Cream, 252);
+    DrawIcon(c, Icon::Lock, heading.x + 13, heading.y + 11, 37, Coral);
+    c.Text(heading.x + 66, heading.y + 14, 34, "SIGN IN", Cream, fonts.bold);
+    const float x = r.x + 25;
+    const float width = r.w - 50;
+    c.Text(x, r.y + 69, 18, "Enter the demo key to open the preview.", Ink, fonts.body);
+    c.Text(x, r.y + 110, 16, "DEMO KEY", Plum, fonts.mono);
+
+    const bool checking = state.access == Access::Checking;
+    ImGui::BeginDisabled(checking || leaving);
+    const Rect input{x, r.y + 137, width, 44};
+    ImGui::SetCursorScreenPos(c.Point(input.x, input.y));
+    ImGui::SetNextItemWidth(input.w * c.scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, c.Size(12, 13));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, Night);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, Ink);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, Ink);
+    const bool enter = ImGui::InputText("##demo-key", state.demoKey, sizeof(state.demoKey),
+        ImGuiInputTextFlags_CharsUppercase | ImGuiInputTextFlags_CharsNoBlank | ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar();
+    c.Border(input, ImGui::IsItemActive() ? Coral : Plum, 2, 2);
+
+    const Rect fill{x, r.y + 202, width * .49f, 43};
+    if (PaperButton(c, fill, Icon::Plus, "Use demo key", 16)) {
+        std::memcpy(state.demoKey, DemoKey, sizeof(DemoKey));
+        state.access = Access::Ready;
+    }
+    const Rect submit{x + width * .53f, fill.y, width * .47f, fill.h};
+    const auto signIn = Hit(c, submit, "Sign in");
+    CutButton(c, submit.Shift(2, 3), Ink, Ink);
+    CutButton(c, submit, checking ? Mauve : (signIn.hovered ? Rose : Coral), Ink);
+    DrawIcon(c, Icon::Chevron, submit.x + 12, submit.y + 11, 20, Ink);
+    c.Center({submit.x + 20, submit.y, submit.w - 20, submit.h}, 20, "Sign in", Ink, fonts.bold);
+    Focus(c, submit, signIn);
+    if (signIn.pressed || enter) {
+        ImGui::ClearActiveID();
+        state.checkProgress = 0.f;
+        state.access = Access::Checking;
+    }
+    ImGui::EndDisabled();
+
+    const Rect status{x, r.y + 259, width, 47};
+    if (state.access == Access::Checking) {
+        CutButton(c, status, Night, Plum);
+        c.Text(status.x + 11, status.y + 7, 15, "Checking demo key", Paper, fonts.body);
+        const float block = (status.w - 23) / 12;
+        for (int i = 0; i < 12; ++i) {
+            const bool done = state.checkProgress * 12 > i;
+            c.Fill({status.x + 11 + i * block, status.y + 30, block - 3, 7}, done ? Coral : Plum);
+        }
+    } else if (state.access == Access::Retry) {
+        CutButton(c, status, Rose, Wine);
+        DrawIcon(c, Icon::Lock, status.x + 10, status.y + 13, 20, Ink);
+        c.Text(status.x + 42, status.y + 13, 17, "Use PIXEL as the demo key.", Ink, fonts.bold);
+    } else {
+        const bool signedIn = state.access == Access::SignedIn;
+        CutButton(c, status, signedIn ? Lime : Alpha(Mauve, 180), Plum);
+        DrawIcon(c, signedIn ? Icon::Check : Icon::Lock, status.x + 10, status.y + 13, 20, Ink);
+        c.Text(status.x + 42, status.y + 13, 17, signedIn ? "Preview ready" : "Local preview access", Ink, fonts.body);
+    }
+
+    ImGui::BeginDisabled(leaving);
+    constexpr ToggleSpec motion{"Reduce motion", "Skip interface transitions", Icon::Wave};
+    Toggle(c, {x - 5, r.y + 311, width + 9, 51}, motion, state.reduceMotion);
+    ImGui::EndDisabled();
+}
+
+void DrawAccess(const Canvas& c, float width, float height, bool compact, int grain) {
+    constexpr float cardHeight = 377;
+    const float top = compact ? 104.f : 112.f;
+    const float viewHeight = height - top - 82;
+    ImGui::SetCursorScreenPos(c.Point(0, top));
+    const bool leaving = state.access == Access::SignedIn;
+    const auto flags = ImGuiWindowFlags_NoBackground | (leaving ? ImGuiWindowFlags_NoInputs : 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, c.opacity);
+    const bool visible = ImGui::BeginChild("##pixel-access", c.Size(width, viewHeight), false, flags);
+    if (visible) {
+        ImGui::SetWindowFontScale(c.scale * .75f);
+        const auto origin = ImGui::GetCursorScreenPos();
+        const Canvas body{ImGui::GetWindowDrawList(), origin, c.scale, fonts, c.opacity};
+        const float slide = 28 * (1 - Ease(state.loginReveal));
+        const bool compactArtwork = compact && viewHeight >= 560;
+        const float artworkHeight = compactArtwork ? 148.f : 0.f;
+        const float cardTop = std::max(18.f, (viewHeight - cardHeight - artworkHeight) * .5f);
+        if (compactArtwork) AccessArtwork(body, {31, cardTop + slide, 444, 118}, true, grain);
+        if (!compact) AccessArtwork(body, {209, cardTop + slide, 344, cardHeight}, false, grain);
+        const Rect card{compact ? 31.f : 583.f, cardTop + artworkHeight + slide, compact ? 444.f : 478.f, cardHeight};
+        AccessCard(body, card, grain, leaving);
+        if (cardTop + artworkHeight + cardHeight + 19 > viewHeight) {
+            ImGui::SetCursorScreenPos(body.Point(0, cardTop + artworkHeight + cardHeight + 19));
+            ImGui::Dummy(body.Size(1, 1));
+        }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+}
+
 void Footer(const Canvas& c, Rect r, bool compact) {
     LabelTape(c, r, Ink, Paper, 191);
     const float x = r.x + 21;
@@ -637,9 +830,10 @@ void Footer(const Canvas& c, Rect r, bool compact) {
     DrawIcon(c, Icon::Bars, x, y, 28, Coral);
     c.Text(x + 43, y + 3, 17, "STATUS", Cream, fonts.mono);
     const Rect status{x + 119, y - 2, 111, 31};
-    LabelTape(c, status, Lime, Plum, 82);
-    c.Text(status.x + 13, status.y + 6, 19, "LOCAL", Ink, fonts.mono);
-    DrawIcon(c, Icon::Check, status.x + 81, status.y + 7, 17, Ink);
+    const bool signedIn = state.access == Access::SignedIn;
+    LabelTape(c, status, signedIn ? Lime : Rose, Plum, 82);
+    c.Text(status.x + 13, status.y + 6, 19, signedIn ? "LOCAL" : "GUEST", Ink, fonts.mono);
+    DrawIcon(c, signedIn ? Icon::Check : Icon::Lock, status.x + 81, status.y + 7, 17, Ink);
 
     char fps[24];
     std::snprintf(fps, sizeof(fps), "FPS  %d", static_cast<int>(ImGui::GetIO().Framerate + .5f));
@@ -720,7 +914,8 @@ void DrawDialog(float scale, float usableHeight) {
 
     const auto display = ImGui::GetIO().DisplaySize;
     const float width = std::min(490 * scale, display.x - 16);
-    ImGui::SetNextWindowPos({display.x * .5f, usableHeight * .5f}, ImGuiCond_Always, {.5f, .5f});
+    const float offset = 12 * (1 - Ease(state.dialogReveal)) * scale;
+    ImGui::SetNextWindowPos({display.x * .5f, usableHeight * .5f + offset}, ImGuiCond_Always, {.5f, .5f});
     ImGui::SetNextWindowSizeConstraints({width, 0}, {width, usableHeight - 12});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {16 * scale, 15 * scale});
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.5f * scale);
@@ -827,7 +1022,7 @@ void Portrait(const Canvas& c, float height, int grain) {
     const bool shown = ImGui::BeginChild("##pixel-scroll", c.Size(512, height - 183), false, ImGuiWindowFlags_NoBackground);
     if (shown) {
         ImGui::SetWindowFontScale(c.scale);
-        const Canvas body{ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), c.scale, fonts};
+        const Canvas body{ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), c.scale, fonts, c.opacity};
         Navigation(body, {19, 10, 474, 108}, true, grain);
         Controls(body, {19, 141, 474, 474}, grain);
         TargetPreview(body, {19, 649, 474, 426}, grain);
@@ -932,6 +1127,7 @@ void Draw(float bottomInset) {
     const float virtualWidth = compact ? 512.f : 1280.f;
     const float virtualHeight = compact ? height / scale : 720.f;
     const ImVec2 origin{(display.x - virtualWidth * scale) / 2, (height - virtualHeight * scale) / 2};
+    AdvancePresentation();
     custom::touch::Update();
     ImGui::SetNextWindowPos({0, 0});
     ImGui::SetNextWindowSize(display);
@@ -949,16 +1145,33 @@ void Draw(float bottomInset) {
         c.draw->AddRectFilled({0, 0}, display, Night);
         if (grain) Speckle(c, {6, 5, virtualWidth - 12, virtualHeight - 11}, 7693,
                            Alpha(Violet, 44), grain * 2, static_cast<float>(misc.sliders[1]));
-        if (state.panel != PanelState::Closed) Header(c, compact);
-        if (state.panel == PanelState::Visible) {
-            if (compact) Portrait(c, virtualHeight, grain);
-            else Landscape(c, grain);
-        } else {
+        const bool signedIn = state.access == Access::SignedIn;
+        if (!signedIn || state.panel != PanelState::Closed) Header(c, compact, signedIn);
+        if (state.panelReveal > 0) {
+            const float reveal = Ease(state.panelReveal);
+            const Canvas panels{c.draw, c.Point(0, (1 - reveal) * 52), scale, fonts, reveal};
+            const bool canInteract = signedIn && state.panel == PanelState::Visible;
+            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, reveal);
+            ImGui::BeginDisabled(!canInteract);
+            if (compact) {
+                ImGui::PushClipRect(c.Point(0, 103), c.Point(512, virtualHeight - 79), true);
+                Portrait(panels, virtualHeight, grain);
+                ImGui::PopClipRect();
+            } else {
+                Landscape(panels, grain);
+            }
+            ImGui::EndDisabled();
+            ImGui::PopStyleVar();
+        } else if (signedIn && state.panel != PanelState::Visible) {
             const Rect restore{virtualWidth / 2 - 122, virtualHeight / 2 - 24, 244, 48};
             if (PaperButton(c, restore, Icon::Expand, "Open dashboard", 20)) state.panel = PanelState::Visible;
         }
+        if (state.loginReveal > 0) {
+            const Canvas access{c.draw, c.origin, scale, fonts, Ease(state.loginReveal)};
+            DrawAccess(access, virtualWidth, virtualHeight, compact, grain);
+        }
         Footer(c, {30, virtualHeight - 75, virtualWidth - 60, 56}, compact);
-        DrawDialog(scale, height);
+        if (signedIn) DrawDialog(scale, height);
     }
     ImGui::End();
     ImGui::PopStyleVar(3);

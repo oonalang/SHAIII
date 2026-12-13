@@ -38,33 +38,38 @@ struct Canvas {
     ImVec2 origin;
     float scale;
     const Fonts& fonts;
+    float opacity = 1.f;
 
+    ImU32 Tint(ImU32 color) const {
+        const auto alpha = static_cast<ImU32>((color >> IM_COL32_A_SHIFT) * opacity + .5f);
+        return (color & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+    }
     ImVec2 Point(float x, float y) const { return {origin.x + x * scale, origin.y + y * scale}; }
     ImVec2 Size(float w, float h) const { return {w * scale, h * scale}; }
     void Fill(Rect r, ImU32 color, float radius = 0) const {
-        draw->AddRectFilled(Point(r.x, r.y), Point(r.x + r.w, r.y + r.h), color, radius * scale);
+        draw->AddRectFilled(Point(r.x, r.y), Point(r.x + r.w, r.y + r.h), Tint(color), radius * scale);
     }
     void Border(Rect r, ImU32 color, float weight = 1, float radius = 0) const {
-        draw->AddRect(Point(r.x, r.y), Point(r.x + r.w, r.y + r.h), color, radius * scale, 0, weight * scale);
+        draw->AddRect(Point(r.x, r.y), Point(r.x + r.w, r.y + r.h), Tint(color), radius * scale, 0, weight * scale);
     }
     void Line(float x, float y, float toX, float toY, ImU32 color, float weight = 1) const {
-        draw->AddLine(Point(x, y), Point(toX, toY), color, weight * scale);
+        draw->AddLine(Point(x, y), Point(toX, toY), Tint(color), weight * scale);
     }
     void Circle(float x, float y, float radius, ImU32 color, float weight = 1) const {
-        draw->AddCircle(Point(x, y), radius * scale, color, 16, weight * scale);
+        draw->AddCircle(Point(x, y), radius * scale, Tint(color), 16, weight * scale);
     }
     void Dot(float x, float y, float radius, ImU32 color) const {
-        draw->AddCircleFilled(Point(x, y), radius * scale, color, 12);
+        draw->AddCircleFilled(Point(x, y), radius * scale, Tint(color), 12);
     }
     void Path(std::initializer_list<ImVec2> points, ImU32 color, float weight = 1, bool close = false) const {
         for (const auto& point : points) draw->PathLineTo(Point(point.x, point.y));
-        draw->PathStroke(color, close ? ImDrawFlags_Closed : ImDrawFlags_None, weight * scale);
+        draw->PathStroke(Tint(color), close ? ImDrawFlags_Closed : ImDrawFlags_None, weight * scale);
     }
     void Clip(Rect r) const {
         draw->PushClipRect(Point(r.x, r.y), Point(r.x + r.w, r.y + r.h), true);
     }
     void Text(float x, float y, float size, const char* text, ImU32 color, ImFont* font) const {
-        draw->AddText(font, size * scale, Point(x, y), color, text);
+        draw->AddText(font, size * scale, Point(x, y), Tint(color), text);
     }
     float TextWidth(float size, const char* text, ImFont* font) const {
         return font->CalcTextSizeA(size, 10000.f, 0.f, text).x;
@@ -101,13 +106,13 @@ inline void TornEdge(const Canvas& c, Rect r, ImU32 fill, ImU32 border, uint32_t
         bottom[i] = c.Point(x, r.y + r.h - ((pick >> 5) & 7u) * tear / 7);
     }
     for (size_t i = 1; i < top.size(); ++i) {
-        c.draw->AddQuadFilled(top[i - 1], top[i], bottom[i], bottom[i - 1], fill);
+        c.draw->AddQuadFilled(top[i - 1], top[i], bottom[i], bottom[i - 1], c.Tint(fill));
     }
     if (border) {
-        c.draw->AddPolyline(top.data(), top.size(), border, ImDrawFlags_None, c.scale * 1.8f);
-        c.draw->AddPolyline(bottom.data(), bottom.size(), border, ImDrawFlags_None, c.scale * 1.8f);
-        c.draw->AddLine(top.front(), bottom.front(), border, c.scale * 1.8f);
-        c.draw->AddLine(top.back(), bottom.back(), border, c.scale * 1.8f);
+        c.draw->AddPolyline(top.data(), top.size(), c.Tint(border), ImDrawFlags_None, c.scale * 1.8f);
+        c.draw->AddPolyline(bottom.data(), bottom.size(), c.Tint(border), ImDrawFlags_None, c.scale * 1.8f);
+        c.draw->AddLine(top.front(), bottom.front(), c.Tint(border), c.scale * 1.8f);
+        c.draw->AddLine(top.back(), bottom.back(), c.Tint(border), c.scale * 1.8f);
     }
 }
 
@@ -138,7 +143,7 @@ inline void LabelTape(const Canvas& c, Rect r, ImU32 fill, ImU32 edge, uint32_t 
 
 inline void Diamond(const Canvas& c, float x, float y, float size, ImU32 color) {
     c.draw->AddQuadFilled(c.Point(x, y - size), c.Point(x + size * .55f, y),
-                          c.Point(x, y + size), c.Point(x - size * .55f, y), color);
+                          c.Point(x, y + size), c.Point(x - size * .55f, y), c.Tint(color));
 }
 
 inline void Skyline(const Canvas& c, Rect r) {
@@ -189,14 +194,14 @@ inline void Skyline(const Canvas& c, Rect r) {
 inline void Mascot(const Canvas& c, Rect r) {
     if (!c.fonts.hasMascot) return;
     c.draw->AddImage(ImGui::GetIO().Fonts->TexID, c.Point(r.x, r.y), c.Point(r.x + r.w, r.y + r.h),
-                     c.fonts.mascotLow, c.fonts.mascotHigh);
+                     c.fonts.mascotLow, c.fonts.mascotHigh, c.Tint(IM_COL32_WHITE));
 }
 
 enum class Icon { Aim, Eye, Layers, Rocket, Sliders, Gear, Shot, Lock, Box, Wave, Person,
                   Folder, Disk, Upload, Download, Plus, Expand, Bars, Clock, Chevron, Check };
 
 inline void DrawIcon(const Canvas& c, Icon icon, float x, float y, float size, ImU32 color) {
-    const Canvas glyph{c.draw, c.Point(x, y), c.scale * size / 24, c.fonts};
+    const Canvas glyph{c.draw, c.Point(x, y), c.scale * size / 24, c.fonts, c.opacity};
     const auto path = [&](std::initializer_list<ImVec2> points, bool closed = false) {
         glyph.Path(points, color, 1.65f, closed);
     };

@@ -66,7 +66,9 @@ New links take effect after the next successful refresh and media decode. Existi
 
 The Pixel dashboard uses the project's Dear ImGui renderer and Android touch bridge. The landscape layout uses a notebook sidebar, a controls sheet, a target preview, and profiles. In portrait, the panels stack in a scrollable area.
 
-[Landscape capture](docs/previews/pixel-landscape.png)
+[Dashboard capture](docs/previews/pixel-landscape.png) · [Sign-in capture](docs/previews/pixel-sign-in.png)
+
+Choose **Use demo key** and then **Sign in** to open the offline preview. The **Reduce motion** switch skips the sign-in, dashboard, tab, and dialog transitions. Adjust the preference or sign out from Settings.
 
 The preview uses simulated controls and sample data. Profiles stay in memory for the app session. The Config panel imports and exports the selected profile through text and the device clipboard.
 
@@ -82,7 +84,7 @@ On Linux, build and capture the same ImGui dashboard with Mesa EGL/GLES headers,
 JNI_INCLUDE_DIR="$JAVA_HOME/include" tools/capture-pixel-ui.sh /tmp/shai-pixel
 ```
 
-The capture runs the navigation, profile, config, modal, and touch-scroll checks and saves landscape and portrait PNGs.
+The capture checks sign-in, retry, dashboard transitions, reduced motion, navigation, profiles, config, modals, and touch scrolling. It saves landscape and portrait PNGs.
 
 ## Build
 

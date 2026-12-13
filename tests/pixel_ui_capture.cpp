@@ -51,6 +51,10 @@ void Frame() {
     }
 }
 
+void Frames(int count) {
+    for (int i = 0; i < count; ++i) Frame();
+}
+
 void Save(const std::filesystem::path& path) {
     std::vector<unsigned char> pixels(width * height * 4);
     glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
@@ -116,6 +120,35 @@ AimLine ReadAim(const std::string& text) {
     return out;
 }
 
+void CheckAccess(const std::filesystem::path& folder) {
+    Frames(20);
+    Save(folder / "pixel-sign-in.ppm");
+    width = 480;
+    height = 840;
+    Frames(2);
+    Save(folder / "pixel-sign-in-portrait.ppm");
+    width = 1280;
+    height = 720;
+    Frames(2);
+    Click("##demo-key");
+    ImGui::GetIO().AddInputCharactersUTF8("wrong");
+    Frame();
+    Click("Sign in");
+    Frames(16);
+    assert(items.count("AIMBOT") == 0);
+    Save(folder / "pixel-sign-in-checking.ppm");
+    Frames(25);
+    assert(items.count("AIMBOT") == 0);
+    Save(folder / "pixel-sign-in-retry.ppm");
+    Click("Use demo key");
+    Click("Sign in");
+    Frames(37);
+    const float enteringY = Item("AIMBOT").Min.y;
+    Frames(18);
+    assert(enteringY - Item("AIMBOT").Min.y > 20);
+    assert(items.count("Sign in") == 0);
+}
+
 void CheckLandscape(const std::filesystem::path& folder) {
     Frame();
     Frame();
@@ -166,11 +199,15 @@ void CheckLandscape(const std::filesystem::path& folder) {
     Save(folder / "pixel-expanded.ppm");
     Click("Close");
     Click("Minimize dashboard");
+    Frames(18);
     assert(items.count("Enable Aimbot") == 0);
     Click("Open dashboard");
+    Frames(18);
     Item("Enable Aimbot");
     Click("Hide dashboard");
+    Frames(18);
     Click("Open dashboard");
+    Frames(18);
     Item("Enable Aimbot");
 }
 
@@ -209,6 +246,26 @@ void CheckPortrait(const std::filesystem::path& folder, const std::string& basel
     Save(folder / "pixel-portrait-scrolled.ppm");
     assert(Export() == baseline);
 }
+
+void CheckReducedMotion() {
+    width = 1280;
+    height = 720;
+    Frames(2);
+    Click("SETTINGS");
+    Frames(12);
+    Click("Motion on");
+    Click("Sign out");
+    Click("Use demo key");
+    Click("Sign in");
+    Frames(37);
+    const auto position = Item("AIMBOT").Min.y;
+    Frames(4);
+    assert(Item("AIMBOT").Min.y == position);
+    Click("Minimize dashboard");
+    assert(items.count("Enable Aimbot") == 0);
+    Click("Open dashboard");
+    assert(items.count("Enable Aimbot") != 0);
+}
 }
 
 int main(int argc, char** argv) {
@@ -232,14 +289,16 @@ int main(int argc, char** argv) {
     Java_com_android_support_ImGuiView_nativeFrame(nullptr, nullptr, width, height);
     assert(glGetError() == GL_NO_ERROR);
     GImGui->TestEngineHookItems = true;
+    CheckAccess(folder);
     CheckLandscape(folder);
     width = 854; height = 480;
     Frame();
     Save(folder / "pixel-small-landscape.ppm");
     CheckPortrait(folder, Export());
+    CheckReducedMotion();
     Java_com_android_support_ImGuiView_nativeDestroy(nullptr, nullptr);
     eglDestroyContext(display, context);
     eglDestroySurface(display, surface);
     eglTerminate(display);
-    std::puts("Pixel ImGui rendering, navigation, profile, config and touch checks passed.");
+    std::puts("Pixel ImGui sign-in, animation, navigation, profile, config and touch checks passed.");
 }
