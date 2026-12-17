@@ -1,8 +1,8 @@
-# SHAI
+# ZEON
 
-[UI port walkthrough and guide for future uploads](docs/UI_PORT_GUIDE.md)
+[ZEON visual changes](docs/ZEON_UI.md) · [UI port walkthrough and guide for future uploads](docs/UI_PORT_GUIDE.md)
 
-SHAIII's uploaded `JAYHAXX REBRAND (1).zip` is extracted here as an editable Android project. The original ZIP remains unchanged. The feature migration comes from `oonalang/NPC`, branch `SHAI-REUI-IMPORT`, commit `8a418713e66d1c70b1be66e7d1b287b8b8c16856`, and is adapted to SHAIII's existing configuration and SkinHax runtime, with the SHAI panel’s signed-session login client.
+SHAIII's uploaded `JAYHAXX REBRAND (1).zip` is extracted here as an editable Android project. The redundant original ZIP, including its generated build files, was removed from this tree and remains available in Git history. The feature migration comes from `oonalang/NPC`, branch `SHAI-REUI-IMPORT`, commit `8a418713e66d1c70b1be66e7d1b287b8b8c16856`, and is adapted to SHAIII's existing configuration and SkinHax runtime, with the SHAI panel’s signed-session login client.
 
 ![SHAI login](docs/previews/login.png)
 

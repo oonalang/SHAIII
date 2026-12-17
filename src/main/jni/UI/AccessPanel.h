@@ -35,13 +35,13 @@ inline AccessActions DrawAccessPanel(char* key,std::size_t capacity,bool& rememb
         ImGui::SameLine(0,S(10));
         actions.submit=Button(pending?"Signing in...":"Sign in",ImVec2(half,S(36)),true) || enter;
         ImGui::EndDisabled();
-        if(pending) Text(draw,Add(pos,V(22,264)),12,Muted(),"Verifying your SHAI session...");
+        if(pending) Text(draw,Add(pos,V(22,264)),12,Muted(),"Verifying your ZEON session...");
         else if(!error.empty() && error!="OK") {
             draw->PushClipRect(Add(pos,V(20,257)),ImVec2(pos.x+size.x-S(20),pos.y+size.y-S(15)),true);
             Text(draw,Add(pos,V(22,264)),12,IM_COL32(255,170,170,255),error.c_str(),width);
             draw->PopClipRect();
         } else Text(draw,Add(pos,V(22,264)),12,Muted(),"Your panel controls key access and expiry.",width);
-        Text(draw,Add(pos,V(22,316)),10,Muted(),"SHAI 1.1");
+        Text(draw,Add(pos,V(22,316)),10,Muted(),"ZEON 1.1");
     }
     ImGui::End();return actions;
 }

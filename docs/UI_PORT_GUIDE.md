@@ -33,7 +33,7 @@ to push, commit there and verify the remote revision. Otherwise, give me the edi
 
 | Input | How it was used |
 | --- | --- |
-| `JAYHAXX REBRAND (1).zip` | Target Android project imported as editable source in SHAIII. The original archive remains in history and in the repo. |
+| `JAYHAXX REBRAND (1).zip` | Target Android project imported as editable source in SHAIII. The original archive remains in Git history. The duplicate ZIP was removed during the ZEON cleanup. |
 | `velocity-cs2.zip` | Visual reference for the compact side rail, one-line header, grouped controls, thin sliders, and close spacing. The archive used Windows `xui` and DirectX drawing. |
 | `NPC/LITE` at `898c42d` | Worked example of separating a ZIP's drawing geometry from its desktop renderer and binding the result to another app. |
 | SHAIII at `0b8496e` | Starting point for the final layout pass. It already had SHAI branding, a compact frosted login, the correct panel connection, and the remote video tile. |

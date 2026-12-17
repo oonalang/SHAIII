@@ -24,8 +24,8 @@ static float S(float n) { return n * Scale; }
 static ImVec2 V(float x, float y) { return ImVec2(S(x), S(y)); }
 static ImVec2 Add(ImVec2 a, ImVec2 b) { return ImVec2(a.x+b.x, a.y+b.y); }
 static float Clamp(float v, float lo, float hi) { return std::max(lo, std::min(hi, v)); }
-static ImU32 Ink() { return IM_COL32(248,250,255,255); }
-static ImU32 Muted() { return IM_COL32(187,196,212,255); }
+static ImU32 Ink() { return IM_COL32(240,240,242,255); }
+static ImU32 Muted() { return IM_COL32(178,180,186,255); }
 static ImU32 Accent(int alpha=255) {
     ImVec4 c=ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
     c.w=alpha/255.f;
@@ -58,34 +58,34 @@ struct Theme {
         style.ItemSpacing=ImVec2(8,6);
         style.ItemInnerSpacing=ImVec2(8,6);
         style.CellPadding=ImVec2(8,4);
-        style.WindowRounding=18; style.ChildRounding=14;
-        style.FrameRounding=9; style.PopupRounding=12;
+        style.WindowRounding=10; style.ChildRounding=8;
+        style.FrameRounding=6; style.PopupRounding=8;
         style.ScrollbarSize=9; style.ScrollbarRounding=8;
         style.GrabMinSize=12; style.GrabRounding=12;
         style.WindowBorderSize=0; style.ChildBorderSize=1;
         style.WindowMenuButtonPosition=ImGuiDir_None;
         auto* c=style.Colors;
         
-        const ImVec4 a(accent?accent[0]:.678f,accent?accent[1]:.753f,accent?accent[2]:1.f,1.f);
-        c[ImGuiCol_Text]=ImVec4(.94f,.95f,1.f,1.f);
-        c[ImGuiCol_TextDisabled]=ImVec4(.52f,.57f,.70f,1.f);
-        c[ImGuiCol_WindowBg]=ImVec4(.065f,.075f,.095f,.45f);
+        const ImVec4 a(accent?accent[0]:.88f,accent?accent[1]:.89f,accent?accent[2]:.91f,1.f);
+        c[ImGuiCol_Text]=ImVec4(.94f,.94f,.95f,1.f);
+        c[ImGuiCol_TextDisabled]=ImVec4(.58f,.59f,.62f,1.f);
+        c[ImGuiCol_WindowBg]=ImVec4(.065f,.065f,.07f,.65f);
         c[ImGuiCol_ChildBg]=ImVec4(0,0,0,0);
-        c[ImGuiCol_PopupBg]=ImVec4(.07f,.08f,.10f,1.f);
-        c[ImGuiCol_Border]=ImVec4(.45f,.48f,.54f,.28f);
-        c[ImGuiCol_FrameBg]=ImVec4(.11f,.12f,.15f,1.f);
-        c[ImGuiCol_FrameBgHovered]=ImVec4(.17f,.18f,.22f,1.f);
-        c[ImGuiCol_FrameBgActive]=ImVec4(.21f,.23f,.28f,1.f);
-        c[ImGuiCol_Button]=ImVec4(.075f,.09f,.18f,1.f);
-        c[ImGuiCol_ButtonHovered]=ImVec4(.15f,.13f,.34f,1.f);
-        c[ImGuiCol_ButtonActive]=ImVec4(.39f,.31f,1.f,.85f);
+        c[ImGuiCol_PopupBg]=ImVec4(.08f,.08f,.09f,1.f);
+        c[ImGuiCol_Border]=ImVec4(.45f,.46f,.48f,.22f);
+        c[ImGuiCol_FrameBg]=ImVec4(.12f,.12f,.13f,1.f);
+        c[ImGuiCol_FrameBgHovered]=ImVec4(.17f,.17f,.18f,1.f);
+        c[ImGuiCol_FrameBgActive]=ImVec4(.21f,.21f,.23f,1.f);
+        c[ImGuiCol_Button]=ImVec4(.13f,.13f,.14f,1.f);
+        c[ImGuiCol_ButtonHovered]=ImVec4(.20f,.20f,.22f,1.f);
+        c[ImGuiCol_ButtonActive]=ImVec4(.27f,.27f,.30f,1.f);
         c[ImGuiCol_Header]=ImVec4(.15f,.17f,.21f,1.f);
         c[ImGuiCol_HeaderHovered]=ImVec4(.22f,.24f,.29f,1.f);
         c[ImGuiCol_HeaderActive]=ImVec4(.29f,.31f,.36f,1.f);
         c[ImGuiCol_CheckMark]=a; c[ImGuiCol_SliderGrab]=a;
-        c[ImGuiCol_SliderGrabActive]=ImVec4(.65f,.58f,1.f,1.f); c[ImGuiCol_NavHighlight]=ImVec4(.65f,.58f,1.f,1.f);
+        c[ImGuiCol_SliderGrabActive]=ImVec4(a.x,a.y,a.z,1.f); c[ImGuiCol_NavHighlight]=ImVec4(a.x,a.y,a.z,1.f);
         c[ImGuiCol_TextSelectedBg]=ImVec4(a.x,a.y,a.z,.42f);
-        c[ImGuiCol_ScrollbarBg]=ImVec4(.02f,.025f,.06f,.8f);
+        c[ImGuiCol_ScrollbarBg]=ImVec4(.04f,.04f,.045f,.8f);
         c[ImGuiCol_ScrollbarGrab]=ImVec4(.55f,.59f,.65f,.70f);
         c[ImGuiCol_ScrollbarGrabHovered]=ImVec4(.66f,.70f,.76f,.85f);
         c[ImGuiCol_ScrollbarGrabActive]=a;

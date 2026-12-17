@@ -13,3 +13,12 @@
 /server/license/config.php
 /server/license/data/
 /server/license/private/
+
+/.cxx/
+/.externalNativeBuild/
+/.idea/
+*.iml
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

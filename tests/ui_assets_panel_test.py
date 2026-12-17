@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='shaiii-assets-panel-') as directory:
         for _ in range(60):
             try:status,body=request('/ui-assets.php');break
             except OSError:time.sleep(.05)
-        assert status==200 and json.loads(body)['brand_label']=='SHAI'
+        assert status==200 and json.loads(body)['brand_label']=='ZEON'
         assert request('/ui-assets.php',{'action':'save'})[0]==405
         status,body=request('/ui-assets-admin.php');assert status==200 and 'Sign in' in body
         csrf=re.search(r'name="csrf" value="([a-f0-9]+)"',body).group(1)

@@ -327,7 +327,7 @@ static void LoginPanel() {
         if(remember) RememberKeySave(true);
         LoginPending=true;AuthError.clear();const std::string key(s);
         std::thread([key] {
-            try {LoginResult=Login(key.c_str());} catch(...) {LoginResult="SHAI sign-in failed. Try again.";}
+            try {LoginResult=Login(key.c_str());} catch(...) {LoginResult="ZEON sign-in failed. Try again.";}
             LoginFinished.store(true,std::memory_order_release);
         }).detach();
     }
@@ -436,9 +436,9 @@ static void HomeTab() {
 }
 
 static void AboutTab() {
-    ControlCard("SHAI", [] {
-        ImGui::TextWrapped("Your SHAI panel manages license keys, expiry, video and branding.");
-        ImGui::TextUnformatted("SHAI 1.1");
+    ControlCard("ZEON", [] {
+        ImGui::TextWrapped("Your ZEON panel manages license keys, expiry, video and branding.");
+        ImGui::TextUnformatted("ZEON 1.1");
         if (Button("Build details")) Page = 8;
     });
 }
@@ -497,7 +497,7 @@ static const char* BuildConfig() {
 
 static void BuildTab() {
     ControlColumns([] {
-        ControlCard("SHAI 1.1", [] {
+        ControlCard("ZEON 1.1", [] {
             ImGui::Text("Built %s at %s", BuildDateStr().c_str(), __TIME__);
             ImGui::Text("Architecture: %s", BuildAbi());
             ImGui::Text("Configuration: %s", BuildConfig());
