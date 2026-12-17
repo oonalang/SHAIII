@@ -57,31 +57,31 @@ std::string Reason(const nlohmann::json& value,const char* fallback) {
 }
 }
 Response ParsePanelResponse(long status,const std::string& body) {
-    if(status>=500 || status==429 || status==408) return {Failure::Transient,{}, {},"SHAI panel is temporarily unavailable. Try again."};
-    if(body.size()>responseLimit) return {Failure::Rejected,{}, {},"SHAI panel response is too large."};
+    if(status>=500 || status==429 || status==408) return {Failure::Transient,{}, {},"ZEON panel is temporarily unavailable. Try again."};
+    if(body.size()>responseLimit) return {Failure::Rejected,{}, {},"ZEON panel response is too large."};
     const auto value=nlohmann::json::parse(body,nullptr,false);
     if(!value.is_object() || !value.contains("status") || !value["status"].is_boolean())
-        return {Failure::Rejected,{}, {},"SHAI panel returned an invalid response (HTTP "+std::to_string(status)+")."};
+        return {Failure::Rejected,{}, {},"ZEON panel returned an invalid response (HTTP "+std::to_string(status)+")."};
     if(status!=200 || !value["status"].get<bool>())
-        return {Failure::Rejected,{}, {},Reason(value,"SHAI panel rejected this request.")};
-    if(!value.contains("data") || !value["data"].is_object()) return {Failure::Rejected,{}, {},"SHAI panel returned an invalid session."};
+        return {Failure::Rejected,{}, {},Reason(value,"ZEON panel rejected this request.")};
+    if(!value.contains("data") || !value["data"].is_object()) return {Failure::Rejected,{}, {},"ZEON panel returned an invalid session."};
     const auto& data=value["data"];
     if(!data.contains("payload") || !data["payload"].is_string() || !data.contains("sig") || !data["sig"].is_string())
-        return {Failure::Rejected,{}, {},"SHAI panel must support signed session protocol v2."};
+        return {Failure::Rejected,{}, {},"ZEON panel must support signed session protocol v2."};
     const auto payload=data["payload"].get<std::string>(),signature=data["sig"].get<std::string>();
     if(payload.empty() || payload.size()>1024 || signature.empty() || signature.size()>1024)
-        return {Failure::Rejected,{}, {},"SHAI panel returned an invalid session."};
+        return {Failure::Rejected,{}, {},"ZEON panel returned an invalid session."};
     return {Failure::None,payload,signature,{}};
 }
 Response FetchPanel(const Request& request) {
     if(!Credentials(request.key,request.serial) || !Hex(request.nonce)) return {Failure::Rejected,{}, {},"Invalid license request."};
-    auto* curl=curl_easy_init();if(!curl) return {Failure::Transient,{}, {},"Unable to initialize the SHAI connection."};
+    auto* curl=curl_easy_init();if(!curl) return {Failure::Transient,{}, {},"Unable to initialize the ZEON connection."};
     auto* key=curl_easy_escape(curl,request.key.c_str(),0);
     auto* serial=curl_easy_escape(curl,request.serial.c_str(),0);
     auto* headers=curl_slist_append(nullptr,"Content-Type: application/x-www-form-urlencoded");
     if(!key || !serial || !headers) {
         curl_free(key);curl_free(serial);curl_slist_free_all(headers);curl_easy_cleanup(curl);
-        return {Failure::Transient,{}, {},"Unable to prepare the SHAI connection."};
+        return {Failure::Transient,{}, {},"Unable to prepare the ZEON connection."};
     }
     const auto fields=std::string("protocol=2&game=")+audience+"&build="+build+"&user_key="+key+"&serial="+serial+"&nonce="+request.nonce;
     curl_free(key);curl_free(serial);std::string body;
@@ -105,10 +105,10 @@ Response FetchPanel(const Request& request) {
 #endif
     curl_easy_setopt(curl,CURLOPT_FOLLOWLOCATION,0L);
     curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,8L);curl_easy_setopt(curl,CURLOPT_TIMEOUT,20L);
-    curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);curl_easy_setopt(curl,CURLOPT_USERAGENT,"SHAI/1.0");
+    curl_easy_setopt(curl,CURLOPT_NOSIGNAL,1L);curl_easy_setopt(curl,CURLOPT_USERAGENT,"ZEON/1.0");
     const auto result=curl_easy_perform(curl);long status=0;curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status);
     curl_slist_free_all(headers);curl_easy_cleanup(curl);
-    if(result!=CURLE_OK) return {Failure::Transient,{}, {},std::string("SHAI connection failed: ")+curl_easy_strerror(result)};
+    if(result!=CURLE_OK) return {Failure::Transient,{}, {},std::string("ZEON connection failed: ")+curl_easy_strerror(result)};
     return ParsePanelResponse(status,body);
 }
 }

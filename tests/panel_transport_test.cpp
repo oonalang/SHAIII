@@ -4,7 +4,7 @@
 #include <cstdio>
 int main(int argc,char** argv) {
     using namespace license;
-    assert(std::string(panelEndpoint)=="https://ethnir.x10.mx/connect.php");
+    assert(std::string(panelEndpoint)=="https://shaii.x10.mx/connect");
     assert(ParsePanelResponse(200,R"({"status":true,"data":{"payload":"v2|fixture","sig":"fixture"}})").failure==Failure::None);
     for(const auto* body:{"<html>blocked</html>","{}",R"({"status":"true"})",R"({"status":true,"data":{"token":"old-format"}})",R"({"status":true,"data":{"payload":42,"sig":"x"}})"})
         assert(ParsePanelResponse(200,body).failure==Failure::Rejected);
@@ -18,12 +18,12 @@ int main(int argc,char** argv) {
         unsigned char bytes[32];assert(RAND_bytes(bytes,sizeof(bytes))==1);
         constexpr char hex[]="0123456789abcdef";std::string nonce;
         for(auto byte:bytes) {nonce+=hex[byte>>4];nonce+=hex[byte&15];}
-        Request request{"shai-invalid-protocol-check-"+nonce,"protocol-check-0001",nonce,0,0,0};
+        Request request{"zeon-invalid-protocol-check-"+nonce,"protocol-check-0001",nonce,0,0,0};
         const auto response=FetchPanel(request);
-        if(response.failure!=Failure::Rejected || response.error!="Access key rejected")
+        if(response.failure!=Failure::Rejected || response.error.find("Incorrect Key")!=0)
             std::fprintf(stderr,"Panel probe failed (%d): %s\n",static_cast<int>(response.failure),response.error.c_str());
-        assert(response.failure==Failure::Rejected && response.error=="Access key rejected");
-        std::puts("Live SHAI panel: HTTPS v2 request accepted; deliberately invalid key rejected with panel JSON; no user key or device binding used");
+        assert(response.failure==Failure::Rejected && response.error.find("Incorrect Key")==0);
+        std::puts("Live ZEON panel: HTTPS v2 request accepted; deliberately invalid key rejected with panel JSON; no user key or device binding used");
     }
     std::puts("Panel transport: correct endpoint, signed-v2 format, actionable rejection, HTTP failure classes and response limits passed");
 }

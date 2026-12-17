@@ -27,11 +27,11 @@ The imported native profiles target the NPC 1.6.59 ARM64 game build. Startup che
 
 ## Panel connection
 
-The client posts to **`https://ethnir.x10.mx/connect.php`**, using the deployed `protocol=2`, `game=CODMGR`, `build=1` contract. It sends the entered key, the existing Android device UUID and a fresh nonce, then verifies the returned RSA/SHA-256 session against the panel’s pinned public key. The signing key ID is `0852889cfc586045360d90b2576a0e1553419397fa20580eb42d4312de0b419f`; it was verified against all three live published release signatures.
+The client posts to **`https://shaii.x10.mx/connect`**, using the deployed `protocol=2`, `game=CODMGR`, `build=1` contract. It sends the entered key, the existing Android device UUID and a fresh nonce, then verifies the returned RSA/SHA-256 session against the panel’s pinned public key. The signing key ID is `0852889cfc586045360d90b2576a0e1553419397fa20580eb42d4312de0b419f`; the new panel’s signed-lease implementation declares the same key ID.
 
 Login runs off the render thread. Sessions renew every 60 seconds, with a maximum lease of 180 seconds; rejection or expiry returns the UI to sign-in and disables migrated feature access. The old legacy token / empty-string comparison is removed. Clipboard access preserves the thread’s JNI attachment and releases Java string references. License inputs support keys up to the panel’s 128-byte limit.
 
-The existing live authentication endpoint already supports this client. The separate PHP add-on supplies the new branding editor. No authentication PHP files are replaced by this update. Tests use a temporary signed PHP fixture for successful sign-in, renewal, replay, expiry and revocation. The production HTTP transport and the Android trust callback compiled on the host (with the Cloud proxy CA trust retained) were also checked against the live endpoint with a deliberately invalid random key, receiving the expected panel rejection; no real user key or device slot was used.
+The new panel's `/connect` route supports signed v2 sessions. HTTPS rejection checks returned the panel's expected incorrect-key response and a secure-session validation error for an invalid nonce. Local tests check signature validation, renewal, expiry and revocation. A successful sign-in using a real account key and on-device authentication have not been tested. See [ZEON authentication](docs/ZEON_AUTHENTICATION.md).
 
 ## Interface
 
