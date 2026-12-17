@@ -87,6 +87,7 @@ inline size_t gLastUiBuildFingerprint = 0;
 inline bool gHasSelectedSkin = false;
 inline itemInfo gSelectedSkin{};
 inline std::string gSelectedName;
+inline std::unordered_map<int,itemInfo> gAppliedSkins;
 inline int gRarityFilter = 0; // 0 all, 1 mythic, 2 legendary, 3 epic, 4 common
 inline bool gSearchKeyboard = false;
 
@@ -240,11 +241,8 @@ static std::vector<int> SelectedAliases(const itemInfo& skin) {
         auto* f = reinterpret_cast<WeaponSkinFields*>(reinterpret_cast<uintptr_t>(ws) + 0x10);
         if (!Valid(f)) continue;
         const bool match = (int)f->ID == skin.WeaponConf[2] ||
-                           (int)f->WeaponID == skin.WeaponConf[0] ||
-                           (int)f->BRWeaponID == skin.WeaponConf[0] ||
-                           f->BrSkinWeaponID == skin.WeaponConf[0];
+                           (skin.WeaponConf[4] > 0 && (int)f->ID == skin.WeaponConf[4]);
         if (!match) continue;
-        add((int)f->ID);
         add((int)f->WeaponID);
         add((int)f->BRWeaponID);
         add(f->BrSkinWeaponID);
@@ -428,7 +426,7 @@ static bool BuildDatabase() {
         }
 
         const bool isMythic = cf->ColorID == 5;
-        const std::array<int, 31> mythicAttach = BuildMythicAttach(confId, baseId, isMythic);
+        const std::array<int, 31> mythicAttach = BuildMythicAttach(confId, cf->DefWeaponSkinID, isMythic);
 
         built.push_back({
             tagged,
@@ -554,7 +552,10 @@ static void ApplyToCurrentInstances(const itemInfo& skin) {
         MapRuntimeValue(gActiveBroadcastEffects, aliases, skin.WeaponConf[3]);
     }
 
-    ApplyMythicAttachments({baseId, extraId, skinId, itemId, lootId}, skin.MythicAttach);
+    if (skin.WeaponConf[1] == 5)
+        ApplyMythicAttachments({baseId, extraId, skinId, itemId, lootId, skin.WeaponConf[4]}, skin.MythicAttach);
+    else
+        ClearMythicAttachments({baseId, extraId, skinId, itemId, lootId, skin.WeaponConf[4]});
     KillDecorations::SelectWeapon(skinId, aliases);
 }
 
@@ -564,6 +565,7 @@ static void SelectSkin(const itemInfo& skin) {
         gSelectedSkin = skin;
         gSelectedName = skin.itemName;
         gHasSelectedSkin = true;
+        gAppliedSkins[skin.WeaponConf[0]] = skin;
     }
     ApplyToCurrentInstances(skin);
 }
@@ -630,14 +632,12 @@ static void Worker() {
         if (BuildDatabase())
             lastBuiltFingerprint = current;
 
-        itemInfo selected;
-        bool have = false;
+        std::vector<itemInfo> applied;
         {
             std::lock_guard<std::mutex> lock(gSelectionMutex);
-            have = gHasSelectedSkin;
-            if (have) selected = gSelectedSkin;
+            for (const auto& item : gAppliedSkins) applied.push_back(item.second);
         }
-        if (have) ApplyToCurrentInstances(selected);
+        for (const auto& selected : applied) ApplyToCurrentInstances(selected);
     }
 }
 
