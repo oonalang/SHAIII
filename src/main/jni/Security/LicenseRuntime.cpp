@@ -43,8 +43,9 @@ struct Service {
             error=response.error.empty()?"License request failed":response.error;return false;
         }
         const auto wall=std::time(nullptr);
-        if(!session.Accept(request,response.payload,response.signature,wall>0?std::uint64_t(wall):0,BootMillis())) {
-            error="License response verification failed";return false;
+        VerificationError failure = VerificationError::None;
+        if(!session.Accept(request,response.payload,response.signature,wall>0?std::uint64_t(wall):0,BootMillis(),&failure)) {
+            error=VerificationMessage(failure);return false;
         }
         error.clear();return true;
     }

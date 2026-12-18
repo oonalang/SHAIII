@@ -49,6 +49,48 @@ void ClaimsAndSignatures(const LeaseSigner& signer) {
     auto wrongNonce=request;wrongNonce.nonce=std::string(64,'b');
     assert(!Verify(wrongNonce,payload,signature,1900000000,100001,claims,signer.publicKey.c_str(),signer.keyId.c_str()));
 }
+void VerificationErrors(const LeaseSigner& signer) {
+    Session session(signer.publicKey.c_str(),signer.keyId.c_str());
+    const auto request=Begin(session);
+    const auto payload=signer.Payload(request), signature=signer.Sign(payload);
+    const auto expect=[&](const Request& input,const std::string& body,const std::string& sig,
+                          std::uint64_t wall,std::uint64_t now,VerificationError expected) {
+        Claims output{11,12,13,99};
+        VerificationError error=VerificationError::None;
+        assert(!Verify(input,body,sig,wall,now,output,signer.publicKey.c_str(),signer.keyId.c_str(),&error));
+        assert(error==expected);
+        assert(output.issued==11 && output.until==12 && output.licenseUntil==13 && output.capabilities==99);
+        assert(VerificationMessage(error)[0]);
+    };
+    expect({},payload,signature,request.wall,100001,VerificationError::Request);
+    expect(request,payload,signature,request.wall,130001,VerificationError::Timeout);
+    expect(request,payload+"|extra",signature,request.wall,100001,VerificationError::Format);
+    const auto wrongDevice=Change(payload,4,"other-device");
+    expect(request,wrongDevice,signer.Sign(wrongDevice),request.wall,100001,VerificationError::Identity);
+    const auto wrongKey=Change(payload,10,std::string(64,'b'));
+    expect(request,wrongKey,signer.Sign(wrongKey),request.wall,100001,VerificationError::SigningKey);
+    const auto wrongCaps=Change(payload,9,"8");
+    expect(request,wrongCaps,signer.Sign(wrongCaps),request.wall,100001,VerificationError::Claims);
+    auto corrupt=signature;corrupt[10]=corrupt[10]=='A'?'B':'A';
+    expect(request,payload,corrupt,request.wall,100001,VerificationError::Signature);
+    expect(request,payload,signature,request.wall-31,100001,VerificationError::Clock);
+    auto ahead=request;ahead.wall+=31;
+    expect(ahead,payload,signature,ahead.wall,100001,VerificationError::Clock);
+    expect(request,payload,corrupt,request.wall-31,100001,VerificationError::Signature);
+    const auto shortLease=signer.Payload(request,3,1);
+    expect(request,shortLease,signer.Sign(shortLease),request.wall+1,100001,VerificationError::Expired);
+    VerificationError error=VerificationError::Signature;
+    Claims output;
+    assert(Verify(request,payload,signature,request.wall,100001,output,
+        signer.publicKey.c_str(),signer.keyId.c_str(),&error));
+    assert(error==VerificationError::None);
+    const auto newer=Begin(session,'b');
+    assert(!session.Accept(request,payload,signature,request.wall,100001,&error));
+    assert(error==VerificationError::Stale && !session.Allows(Capability::Menu,100001));
+    const auto valid=signer.Payload(newer);
+    assert(session.Accept(newer,valid,signer.Sign(valid),newer.wall,100001,&error));
+    assert(error==VerificationError::None && session.Allows(Capability::Menu,100001));
+}
 void GateAndRevocation(const LeaseSigner& signer) {
     Session session(signer.publicKey.c_str(),signer.keyId.c_str());active=&session;
     using Hook=Guard<Handler,&originalSlot>;
@@ -117,6 +159,6 @@ void ConcurrentReads(const LeaseSigner& signer) {
 namespace license {bool Allows(Capability capability) noexcept {return active&&active->Allows(capability,tick);}}
 int main() {
     LeaseSigner signer;
-    ClaimsAndSignatures(signer);GateAndRevocation(signer);StaleResponses(signer);ConcurrentReads(signer);
+    ClaimsAndSignatures(signer);VerificationErrors(signer);GateAndRevocation(signer);StaleResponses(signer);ConcurrentReads(signer);
     std::puts("License sessions: forged/misbound/replayed/legacy grants rejected; menu-flag bypass, expiry, revocation, stale workers and native guard forwarding covered");
 }

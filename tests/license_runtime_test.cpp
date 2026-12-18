@@ -22,7 +22,9 @@ license::Response Stale(const license::Request& request) {
 int main() {
     using namespace license;
     assert(!Allows(Capability::Menu)&&!Allows(Capability::Features));
-    assert(Authenticate("key","device-12345678",Forged)!="OK");
+    assert(Authenticate("key","device-12345678",Forged)==
+        "Panel signature could not be verified. Contact panel admin.");
+    assert(LastError()=="Panel signature could not be verified. Contact panel admin.");
     assert(!Allows(Capability::Menu)&&!Allows(Capability::Features));
     assert(Authenticate("key","device-12345678",Transient)!="OK"&&!Allows(Capability::Menu));
     assert(Authenticate("key","device-12345678",Rejected)!="OK"&&!Allows(Capability::Menu));
