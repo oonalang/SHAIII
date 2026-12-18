@@ -2,16 +2,16 @@
 namespace PanelLicense {
 inline constexpr char kPublicKey[] =
     "-----BEGIN PUBLIC KEY-----\n"
-    "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwmSzEeuIUyJc7hYjBvHM\n"
-    "ES6kGsBSbHwKjekrS6nTcxctNic/0a9fIg7yHxMtjbEiCvDHFGsTRXx0EJn8s/P/\n"
-    "LN1s/Zlm+mpDXQtzHOgfnMri4LDXA4/zB7E2xKtG/VpGvoWUJ7KisP5JcRjQc0Hp\n"
-    "9iUmsuRiVu6B4W3sVxpHkCaYV0ZTAILL33emaeOMgcxLZ44nqD5CNPu+a67if41/\n"
-    "pVbZ+hyCK074OwUGJFAgQNmP8axScfA3qyg63nqZpjee7dPBEOO9M+nMLdb510Rq\n"
-    "lO8eewwTStW5MSHIg6vFKVenNw8QTV9Udm0OF0uqvfsIrlvYc8TsNUSwOi4TkkkH\n"
-    "L2RBM1TJayjmZHZRlNmoLuUDbsHaERsqjWrXmq/HEbeTdwJvkhL5czOy/LgV+hNq\n"
-    "rw64inZtOKTDZopvHzTXX5sUYeeDGomrnC/HmuWI07vYtCxR+dQI0iRKHJT8GoCQ\n"
-    "5MlquD3hwFxbExwYXZZigdLbEC7UWDodEmvfHcW0cCv7AgMBAAE=\n"
+    "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAruJ1dLTnyQ9wtVg1o/hv\n"
+    "w90KSZf5t9gp1a5Kdt27LAlmKtxZBQUOULBmzjQQVEYhERfx5kjKBIFyBfza6KRk\n"
+    "MM0TefwBI1AAurOtK+ffdwVIYst6xaG6sHd5+y6kaCu9yDXbwzY9CD4xH3xA7MIa\n"
+    "a26F5sd5mSEBhWbh660N+nLg0Z6AB9GOLxkPS9Tic3KxLHFfS59B84c+ZVGRVzsj\n"
+    "/h01+BIr9NhVTfXvZWdR+llNbs8lM88/8h1Hp9vHQgUstGyG0PBKEjlGPxQq5Y/A\n"
+    "InsLVu9wFvYQ27HYNqvNEEEmgTc/tjhHFF73sE7MIWPeEwdx7o12TxqCRDLyC3rU\n"
+    "eYJxkDwv6J+0b+CJ4kLMuGd7wqbVJngdBGjm2h9HZr90J7h/iftwVoJa7iykATAr\n"
+    "FTJi2j3YHp6LCGI/wViEfB8bV9HauTroMRP06iG4O/Vrf1+sjVpvJqQ3+xYPNqXb\n"
+    "ZrMeJDWhCwRQTy/T+nOH1JhhFYeDpOLxt4y4T1i/dzVVAgMBAAE=\n"
     "-----END PUBLIC KEY-----\n"
 ;
-inline constexpr char kKeyId[] = "0852889cfc586045360d90b2576a0e1553419397fa20580eb42d4312de0b419f";
+inline constexpr char kKeyId[] = "a761b7b2adcc6e9afe5206e95fabbcbe005860fd2494f6d95e1a980210a30670";
 }

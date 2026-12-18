@@ -27,7 +27,7 @@ The imported native profiles target the NPC 1.6.59 ARM64 game build. Startup che
 
 ## Panel connection
 
-The client posts to **`https://shaii.x10.mx/connect`**, using the deployed `protocol=2`, `game=CODMGR`, `build=1` contract. It sends the entered key, the existing Android device UUID and a fresh nonce, then verifies the returned RSA/SHA-256 session against the panel’s pinned public key. The signing key ID is `0852889cfc586045360d90b2576a0e1553419397fa20580eb42d4312de0b419f`; the new panel’s signed-lease implementation declares the same key ID.
+The client posts to **`https://shaii.x10.mx/connect`**, using the deployed `protocol=2`, `game=CODMGR`, `build=1` contract. It sends the entered key, the existing Android device UUID and a fresh nonce, then verifies the returned RSA/SHA-256 session against the panel’s pinned public key. The signing key ID is `a761b7b2adcc6e9afe5206e95fabbcbe005860fd2494f6d95e1a980210a30670`; the public key was derived locally from the panel signing key supplied by the owner. Only the public key is included in the app.
 
 Login runs off the render thread. Sessions renew every 60 seconds, with a maximum lease of 180 seconds; rejection or expiry returns the UI to sign-in and disables migrated feature access. The old legacy token / empty-string comparison is removed. Clipboard access preserves the thread’s JNI attachment and releases Java string references. License inputs support keys up to the panel’s 128-byte limit.
 
